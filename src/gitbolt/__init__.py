@@ -24,6 +24,10 @@ from gitbolt.subprocess.base import GitCommand as GitCommand
 from gitbolt.subprocess.base import GitSession as GitSession
 # endregion
 
+# region gitbolt.behavior re-exports
+from gitbolt.behavior import EXACT_GIT_BEHAVIOR as EXACT_GIT_BEHAVIOR
+from gitbolt.behavior import EXACT_GIT_BEHAVIOR_ENV_VAR as EXACT_GIT_BEHAVIOR_ENV_VAR
+# endregion
 
 from gitbolt.constants import GIT_DIR as GIT_DIR
 from gitbolt.subprocess.constants import GIT_CMD
