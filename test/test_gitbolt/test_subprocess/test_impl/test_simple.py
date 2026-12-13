@@ -4,6 +4,7 @@
 """
 Tests for Git command interfaces with default implementation using subprocess calls.
 """
+import copy
 import hashlib
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -32,13 +33,100 @@ def test_exec_path():
     assert isinstance(git.exec_path(), Path)
 
 
+def test_exec_path_override_still_runs_commands():
+    """
+    An ``exec_path`` override is passed as ``--exec-path=<path>``: a bare ``--exec-path`` would make git print the path
+    and exit, so no command would run (#21).
+    """
+    git = SimpleGitCommand()
+    exec_path = git.exec_path()
+    overridden = git.git_opts_override(exec_path=exec_path)
+    assert overridden.exec_path() == exec_path
+    assert overridden.version().version() == git.version().version()
+
+
+def _git_state(git: SimpleGitCommand) -> dict[str, object]:
+    """
+    Snapshot everything a ``Git`` holds or builds, as deep copies, so a later snapshot can be compared with it.
+    """
+    state: dict[str, object] = {
+        "main_cmd_opts": copy.deepcopy(git._main_cmd_opts),
+        "env_vars": copy.deepcopy(git._env_vars),
+        "main_cmd_args": git.build_main_cmd_args(),
+        "git_envs": git.build_git_envs(),
+        "str": str(git),
+    }
+    if isinstance(git, CLISimpleGitCommand):
+        state["cli_opts"] = copy.deepcopy(git._main_cmd_cli_opts)
+        state["cli_envs"] = copy.deepcopy(git._cmd_cli_envs)
+        state["prefer_cli"] = git.prefer_cli
+    return state
+
+
+class TestExecPathChangesNothing:
+    """
+    Reading ``exec_path()`` asks git with a bare ``--exec-path`` added to the built main options. That option must go only
+    to the run: neither the ``Git``, nor the options and envs it was given, may keep it.
+    """
+
+    @pytest.mark.parametrize(
+        "git",
+        [
+            SimpleGitCommand(),
+            SimpleGitCommand().git_opts_override(no_advice=True, c={"core.quotepath": "false"}),
+            SimpleGitCommand().git_envs_override(GIT_TRACE=False),
+            CLISimpleGitCommand(),
+            CLISimpleGitCommand(opts=["--no-pager", "-c", "core.quotepath=false"], envs={"GIT_TRACE": "0"}),
+            CLISimpleGitCommand(opts=["--no-pager"], prefer_cli=True).git_opts_override(no_advice=True),
+            CLISimpleGitCommand(opts=["--no-pager"], prefer_cli=False).git_opts_override(no_advice=True),
+        ],
+    )
+    def test_git_unchanged(self, git):
+        before = _git_state(git)
+        git.exec_path()
+        git.exec_path()
+        assert _git_state(git) == before
+
+    @pytest.mark.parametrize("prefer_cli", [True, False])
+    def test_given_cli_opts_and_envs_unchanged(self, prefer_cli):
+        opts = ["--no-pager", "-c", "core.quotepath=false"]
+        envs = {"GIT_TRACE": "0"}
+        git = CLISimpleGitCommand(opts=opts, envs=envs, prefer_cli=prefer_cli)
+        git.exec_path()
+        assert opts == ["--no-pager", "-c", "core.quotepath=false"]
+        assert envs == {"GIT_TRACE": "0"}
+
+    def test_exec_path_override_unchanged(self):
+        git = SimpleGitCommand()
+        exec_path = git.exec_path()
+        overridden = git.git_opts_override(exec_path=exec_path)
+        before = _git_state(overridden)
+        assert overridden.exec_path() == exec_path
+        assert _git_state(overridden) == before
+        assert overridden.build_main_cmd_args() == [f"--exec-path={exec_path}"]
+
+    def test_clones_unchanged(self):
+        git = CLISimpleGitCommand(opts=["--no-pager"])
+        clone = git.git_opts_override(no_advice=True)
+        git_before, clone_before = _git_state(git), _git_state(clone)
+        clone.exec_path()
+        git.exec_path()
+        assert _git_state(git) == git_before
+        assert _git_state(clone) == clone_before
+
+    def test_commands_still_run_after(self):
+        git = SimpleGitCommand().git_opts_override(no_advice=True)
+        version = git.version().version()
+        git.exec_path()
+        assert git.version().version() == version
+
+
 def test_preserve_main_cmd_opt_order_in_single_override():
     exec_path = Path("some/path")
     c_paths = [Path("path"), Path("to/repo")]
     git = SimpleGitCommand().git_opts_override(exec_path=exec_path, C=c_paths)
     assert git.build_main_cmd_args() == [
-        "--exec-path",
-        str(exec_path),
+        f"--exec-path={exec_path}",
         "-C",
         str(c_paths[0]),
         "-C",
@@ -76,8 +164,7 @@ class TestMainGit:
                 assert git.git_opts_override().git_opts_override(
                     exec_path=Path("tmp")
                 ).git_opts_override(noglob_pathspecs=True).build_main_cmd_args() == [
-                    "--exec-path",
-                    "tmp",
+                    "--exec-path=tmp",
                     "--noglob-pathspecs",
                 ]
 
@@ -87,8 +174,7 @@ class TestMainGit:
                 ).git_opts_override(
                     config_env={"auth": "suhas", "comm": "suyog"}
                 ).build_main_cmd_args() == [
-                    "--exec-path",
-                    "tmp",
+                    "--exec-path=tmp",
                     "--noglob-pathspecs",
                     "--no-advice",
                     "--config-env",
@@ -205,8 +291,7 @@ class TestMainGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:
@@ -494,8 +579,7 @@ class TestMainGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:
@@ -802,8 +886,7 @@ class TestMainCLIGit:
                     overriding_opts = [
                         "--namespace",
                         "n1",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                         "-c",
                         "p3=v3",
                         "-c",
@@ -816,8 +899,7 @@ class TestMainCLIGit:
                 def test_one_supplied(self, opts: list[str], prefer_cli: bool):
                     git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                     overriding_opts = [
-                        "--exec-path",
-                        "tmp",
+                        "--exec-path=tmp",
                         "--noglob-pathspecs",
                     ]
                     opts = _adjust_opts(opts, prefer_cli, overriding_opts)
@@ -832,8 +914,7 @@ class TestMainCLIGit:
                 def test_multiple_supplied(self, opts: list[str], prefer_cli: bool):
                     git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                     overriding_opts = [
-                        "--exec-path",
-                        "tmp",
+                        "--exec-path=tmp",
                         "--noglob-pathspecs",
                         "--no-advice",
                         "--config-env",
@@ -855,8 +936,7 @@ class TestMainCLIGit:
             def test_intermixed(self, opts: list[str], prefer_cli: bool):
                 git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                 overriding_opts = [
-                    "--exec-path",
-                    "tmp",
+                    "--exec-path=tmp",
                     "--noglob-pathspecs",
                     "--no-advice",
                     "--config-env",
@@ -890,7 +970,7 @@ class TestMainCLIGit:
                 only --exec-path is set in first ``git_opts_override()`` call and is unset in next ``git_opts_override()`` call
                 but is set from before in the ctor.
                 """
-                opts = ["--exec-path", str(Path("tmp", "exec"))]
+                opts = ["--exec-path=" + str(Path("tmp", "exec"))]
                 git = CLISimpleGitCommand(opts=opts.copy())
                 assert (
                     git.git_opts_override(exec_path=Path("tmp"))
@@ -920,7 +1000,7 @@ class TestMainCLIGit:
                 -C and --exec-path is set in first ``git_opts_override()`` call and is unset in next ``git_opts_override()`` call
                 but is set from before in the ctor.
                 """
-                opts = ["--exec-path", str(Path("tmp", "exec"))]
+                opts = ["--exec-path=" + str(Path("tmp", "exec"))]
                 git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                 opts = _adjust_opts(opts, prefer_cli, ["-C", str(Path("."))])
                 assert (
@@ -1019,8 +1099,7 @@ class TestMainCLIGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:
@@ -1330,8 +1409,7 @@ class TestMainCLIGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:

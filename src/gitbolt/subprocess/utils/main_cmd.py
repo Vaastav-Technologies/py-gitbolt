@@ -160,7 +160,7 @@ def git_main_cmd_pair_flag_args(val: Any, cmd_flag: str) -> list[str]:
         cmd_flag: The flag name.
 
     Returns:
-        A list like ['--exec-path', 'tmp'] or []
+        A list like ['--namespace', 'foo'] or []
 
     Examples:
         >>> git_main_cmd_pair_flag_args("foo", "--namespace")

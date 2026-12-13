@@ -212,7 +212,7 @@ class GitCommand(Git, ABC):
     def _main_cmd_exec_path_args(self) -> list[str]:
         val = self._main_cmd_opts.get("exec_path")
         if not_none_not_unset(val):
-            return ["--exec-path", str(val)]
+            return [f"--exec-path={val}"]
         return []
 
     def _main_cmd_paginate_args(self) -> list[str]:
