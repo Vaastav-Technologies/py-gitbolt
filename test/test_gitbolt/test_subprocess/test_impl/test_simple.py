@@ -32,13 +32,24 @@ def test_exec_path():
     assert isinstance(git.exec_path(), Path)
 
 
+def test_exec_path_override_still_runs_commands():
+    """
+    An ``exec_path`` override is passed as ``--exec-path=<path>``: a bare ``--exec-path`` would make git print the path
+    and exit, so no command would run (#21).
+    """
+    git = SimpleGitCommand()
+    exec_path = git.exec_path()
+    overridden = git.git_opts_override(exec_path=exec_path)
+    assert overridden.exec_path() == exec_path
+    assert overridden.version().version() == git.version().version()
+
+
 def test_preserve_main_cmd_opt_order_in_single_override():
     exec_path = Path("some/path")
     c_paths = [Path("path"), Path("to/repo")]
     git = SimpleGitCommand().git_opts_override(exec_path=exec_path, C=c_paths)
     assert git.build_main_cmd_args() == [
-        "--exec-path",
-        str(exec_path),
+        f"--exec-path={exec_path}",
         "-C",
         str(c_paths[0]),
         "-C",
@@ -76,8 +87,7 @@ class TestMainGit:
                 assert git.git_opts_override().git_opts_override(
                     exec_path=Path("tmp")
                 ).git_opts_override(noglob_pathspecs=True).build_main_cmd_args() == [
-                    "--exec-path",
-                    "tmp",
+                    "--exec-path=tmp",
                     "--noglob-pathspecs",
                 ]
 
@@ -87,8 +97,7 @@ class TestMainGit:
                 ).git_opts_override(
                     config_env={"auth": "suhas", "comm": "suyog"}
                 ).build_main_cmd_args() == [
-                    "--exec-path",
-                    "tmp",
+                    "--exec-path=tmp",
                     "--noglob-pathspecs",
                     "--no-advice",
                     "--config-env",
@@ -205,8 +214,7 @@ class TestMainGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:
@@ -494,8 +502,7 @@ class TestMainGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:
@@ -802,8 +809,7 @@ class TestMainCLIGit:
                     overriding_opts = [
                         "--namespace",
                         "n1",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                         "-c",
                         "p3=v3",
                         "-c",
@@ -816,8 +822,7 @@ class TestMainCLIGit:
                 def test_one_supplied(self, opts: list[str], prefer_cli: bool):
                     git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                     overriding_opts = [
-                        "--exec-path",
-                        "tmp",
+                        "--exec-path=tmp",
                         "--noglob-pathspecs",
                     ]
                     opts = _adjust_opts(opts, prefer_cli, overriding_opts)
@@ -832,8 +837,7 @@ class TestMainCLIGit:
                 def test_multiple_supplied(self, opts: list[str], prefer_cli: bool):
                     git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                     overriding_opts = [
-                        "--exec-path",
-                        "tmp",
+                        "--exec-path=tmp",
                         "--noglob-pathspecs",
                         "--no-advice",
                         "--config-env",
@@ -855,8 +859,7 @@ class TestMainCLIGit:
             def test_intermixed(self, opts: list[str], prefer_cli: bool):
                 git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                 overriding_opts = [
-                    "--exec-path",
-                    "tmp",
+                    "--exec-path=tmp",
                     "--noglob-pathspecs",
                     "--no-advice",
                     "--config-env",
@@ -890,7 +893,7 @@ class TestMainCLIGit:
                 only --exec-path is set in first ``git_opts_override()`` call and is unset in next ``git_opts_override()`` call
                 but is set from before in the ctor.
                 """
-                opts = ["--exec-path", str(Path("tmp", "exec"))]
+                opts = ["--exec-path=" + str(Path("tmp", "exec"))]
                 git = CLISimpleGitCommand(opts=opts.copy())
                 assert (
                     git.git_opts_override(exec_path=Path("tmp"))
@@ -920,7 +923,7 @@ class TestMainCLIGit:
                 -C and --exec-path is set in first ``git_opts_override()`` call and is unset in next ``git_opts_override()`` call
                 but is set from before in the ctor.
                 """
-                opts = ["--exec-path", str(Path("tmp", "exec"))]
+                opts = ["--exec-path=" + str(Path("tmp", "exec"))]
                 git = CLISimpleGitCommand(opts=opts.copy(), prefer_cli=prefer_cli)
                 opts = _adjust_opts(opts, prefer_cli, ["-C", str(Path("."))])
                 assert (
@@ -1019,8 +1022,7 @@ class TestMainCLIGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:
@@ -1330,8 +1332,7 @@ class TestMainCLIGit:
                         "auth=suhas",
                         "--config-env",
                         "comm=suyog",
-                        "--exec-path",
-                        ".",
+                        "--exec-path=.",
                     ]
 
         class TestIndividualMethods:
