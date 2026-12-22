@@ -1,15 +1,73 @@
 # gitbolt
 
+Typed Python interfaces for git commands, with a default implementation that runs the `git` CLI as a subprocess.
+
+## Layout
+
+- `src/gitbolt/base.py`, `add.py`, `ls_tree.py`, `hash_object.py`, `models.py`: the interfaces (`Protocol`s) and
+  models. They never name the subprocess backend.
+- `src/gitbolt/subprocess/`: the subprocess implementation (`base.py`, `impl/`, `runner/`, `utils/`).
+- `src/gitbolt/__init__.py`: the public API and the composition root, `get_git()`.
+- `src/gitbolt/pytest_plugin.py`: the repository fixtures, registered as a `pytest11` entry point.
+- `docs/git/*.md`: user docs whose examples run as doctests.
+- `test/test_gitbolt/`: the pytest suite, mirroring `src/gitbolt/`.
+
+## Commands
+
+Run from the repo root, with the `.venv` active:
+
+- `pytest`: the suite plus every module doctest and every `*.md` doctest (see `addopts` in `pyproject.toml`).
+  Add `-n auto` (pytest-xdist) for speed.
+- `ruff check .` and `ruff format .`
+- `mypy -p gitbolt`
+
+CI runs these on Linux, Windows and macOS, with Python 3.12, 3.13 and the latest 3.x. Code, tests and doctests must
+pass on all three systems: no POSIX-only paths, shells or line endings.
+
+### In a worktree
+
+Worktrees live in `.claude/worktrees/`. The main `.venv` has gitbolt installed in editable mode from the main checkout,
+so a worktree run silently tests the main checkout's code. From a worktree run
+`PYTHONPATH=src ../../../.venv/Scripts/python.exe -m pytest`, and `MYPYPATH=src` for mypy. Check `gitbolt.__file__`
+when in doubt.
+
+## Code
+
+- **Models have named fields** (e.g. `encoding`, `signature` on a commit), not generic `dict`s or lists of tuples, even
+  when those keep more. A list of small named dataclasses holds only what cannot be named.
+- **Keep functions short**, one job each: split parsing, checking and building into separate functions, each with its
+  own doctests.
+- **A suppression covers one object and says why**: put the name on its own line and write the reason after the code,
+  e.g. `UNSET,  # noqa: F401 - the module doctests use it`. The same goes for `# type: ignore[...]`.
+
 ## Tests
 
 - **Run git through gitbolt**, never through `subprocess`, in every test and in every fixture or helper of the tests:
-  - `git.subcmd_unchecked().run([...])` for every subcommand that is not yet provided by gitbolt, such as `init`. Use gitbolt's interfaces for all available commands.
+  - gitbolt's interfaces for every command it provides.
+  - `git.subcmd_unchecked().run([...])` for a subcommand gitbolt does not provide yet, such as `init`.
   - `git.session(...)` for long-running processes, such as `cat-file --batch` or `mktree --batch`.
-- **Use gitbolt's own fixtures** for repositories. They are in `src/gitbolt/pytest_plugin.py`, and pytest loads them by
-  itself (no import needed):
+- **Use gitbolt's own fixtures** for repositories (no import needed):
   - `repo_root`: an empty directory, which is not a repository yet.
   - `repo_remote`: a bare repository.
   - `repo_local`: a clone of `repo_remote`.
 - **An option that the fixtures lack** (like `git init --object-format`) is no reason to leave gitbolt: start from
   `repo_root` and run the subcommand through gitbolt.
-- **Before writing a test file**, read the tests next to it and follow them.
+- **Before writing a test file**, read the tests next to it and `src/gitbolt/pytest_plugin.py`, and follow them.
+
+## Git and releases
+
+- `develop` is the integration branch; `main` is the default branch on GitHub.
+- **Never push**, branches or tags. Pushing a `v*.*.*` tag publishes to PyPI without waiting for the tests.
+- **Merge with `--no-ff`**, always.
+- **Commits are atomic**: one logical change that passes the tests on its own. Technical detail goes in the commit,
+  merge and tag messages.
+- **`CHANGELOG.md` is for users**: say what they get, not which functions changed. Anything users switch or configure
+  (like an env var) is documented in `README.md`.
+- **A release** is made on `develop`, after the merges, as the last commits:
+  1. "Fill in the CHANGELOG up to X": the changelog only, with the version heading and date.
+  2. "Release \`X\`": only the version in `pyproject.toml` and `uv.lock`. A summary line and bullets, then the
+     trailers. Signed, with `--signoff`.
+  3. A signed tag on it with exactly its message: `git tag -s -u <key> vX -m "$(git log -1 --format=%B)"`. The tag name
+     has no dot before `dev` (`v0.0.1dev2` for `0.0.1.dev2`).
+
+  Any other change goes in its own commit before these, so the release commit stays last.
