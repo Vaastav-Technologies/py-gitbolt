@@ -31,6 +31,24 @@ so a worktree run silently tests the main checkout's code. From a worktree run
 `PYTHONPATH=src ../../../.venv/Scripts/python.exe -m pytest`, and `MYPYPATH=src` for mypy. Check `gitbolt.__file__`
 when in doubt.
 
+## Git commands
+
+- **Each git command is reached as `git.<cmd_name>_subcmd().<cmd_name>(...)`**: `Git` has a `<cmd_name>_subcmd()` method
+  that returns the command's interface, and the interface has a `<cmd_name>()` method that runs it. For example,
+  `git.add_subcmd().add(...)` and `git.hash_object_subcmd().hash_object(...)`. A dash in a git name becomes `_`.
+  Nested subcommands repeat the pattern, as in `git.worktree_subcmd().add_subcmd().add(...)`.
+- **Signatures match git's behaviour exactly, at type-check time**, so that mypy catches a wrong call before it runs.
+  Option names, types, required and mutually exclusive arguments, and return types follow git's documentation.
+  Use `Literal`s, keyword-only parameters and `TypedDict` options (`Unpack[...]`) to make invalid calls fail type
+  checking.
+- **Use `@overload`s to cover each call form**: one overload for each valid combination of arguments, each with its
+  own return type where git's output differs. `Add.add()` has an overload for pathspecs, one for
+  `pathspec_from_file` and one for reading pathspecs from stdin. `Version.version()` returns a different type when
+  `build_options=True`.
+- **Check validity against git's source code**, not only its documentation. For now, git 2.53.0
+  (<https://github.com/git/git/tree/v2.53.0>). A command's options and their checks are mostly in
+  `builtin/<cmd-name>.c`. Base each signature and overload on what that version accepts and refuses.
+
 ## Code
 
 - **Models have named fields** (e.g. `encoding`, `signature` on a commit), not generic `dict`s or lists of tuples, even
