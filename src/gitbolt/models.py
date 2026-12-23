@@ -294,7 +294,7 @@ class GitTraceEnvVars(TypedDict, total=False):
     """
     Env vars mirroring: https://git-scm.com/docs/git#_other
 
-    ``GitLogEnvVars`` adds the rest of the trace env vars to these.
+    ``GitLogEnvVars`` adds more trace env vars to these. Neither has all that git documents (e.g. ``GIT_TRACE_REFS``).
     """
 
     GIT_TRACE: GIT_TRACE_TYPE | Unset
