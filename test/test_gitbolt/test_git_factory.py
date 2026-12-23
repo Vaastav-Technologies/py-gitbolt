@@ -21,7 +21,7 @@ class TestCLIGitReturned:
     @pytest.mark.parametrize("envs", [{"GIT_AUTHOR_NAME": "suhas"},
                                       {},
                                       {"GIT_AUTHOR_NAME": "suhas", "GIT_AUTHOR_EMAIL": "ss@ss.ss"},])
-    def test_cli_git_if_envs_provided(self, envs:dict[str, str]):
+    def test_cli_git_if_envs_provided(self, envs: dict[str, str]):
         assert isinstance(gitbolt.get_git_command(envs=envs), CLISimpleGitCommand)
 
     @pytest.mark.parametrize("opts, envs", [([], {"GIT_AUTHOR_NAME": "suhas"}),
