@@ -124,7 +124,8 @@ class LsTreeCommandImpl(LsTreeCommand, GitSubcmdCommandImpl):
         return self._cli_args_builder
 
     def clone(self) -> "LsTreeCommandImpl":
-        return LsTreeCommandImpl(self.root_dir, self.git)
+        return LsTreeCommandImpl(self.root_dir, self.git, args_validator=self.args_validator,
+                                 cli_args_builder=self.cli_args_builder)
 
 
 class AddCommandImpl(AddCommand, GitSubcmdCommandImpl):
