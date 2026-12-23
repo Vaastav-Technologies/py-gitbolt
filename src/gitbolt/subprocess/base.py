@@ -46,7 +46,7 @@ from gitbolt.subprocess.runner import GitCommandRunner
 from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
-from gitbolt.subprocess.constants import GIT_CMD, VERSION_CMD, LS_TREE_CMD, ADD_CMD, HASH_OBJECT_CMD, WORKTREE_CMD, WORKTREE_ADD_CMD
+from gitbolt.subprocess.constants import GIT_CMD, GIT_ENCODING, GIT_ENCODING_ERRORS, VERSION_CMD, LS_TREE_CMD, ADD_CMD, HASH_OBJECT_CMD, WORKTREE_CMD, WORKTREE_ADD_CMD
 from gitbolt.subprocess.utils.session import _close_session_popen
 
 
@@ -370,7 +370,13 @@ class GitCommand(Git, ABC):
         main_opts = self.build_main_cmd_args()
         main_opts.append(path_opt_str)
         _path_str = self.runner.run_git_command(
-            main_opts, [], check=True, text=True, capture_output=True
+            main_opts,
+            [],
+            check=True,
+            text=True,
+            encoding=GIT_ENCODING,
+            errors=GIT_ENCODING_ERRORS,
+            capture_output=True,
         ).stdout.strip()
         return Path(_path_str)
 
@@ -756,6 +762,8 @@ class LsTreeCommand(LsTree, GitSubcmdCommand, Protocol):
             sub_cmd_args,
             check=True,
             text=True,
+            encoding=GIT_ENCODING,
+            errors=GIT_ENCODING_ERRORS,
             capture_output=True,
             cwd=self.root_dir,
             env=env_vars,
@@ -870,6 +878,8 @@ class AddCommand(Add, GitSubcmdCommand, Protocol):
             _input=pathspec_stdin,
             check=True,
             text=True,
+            encoding=GIT_ENCODING,
+            errors=GIT_ENCODING_ERRORS,
             capture_output=True,
             cwd=self.root_dir,
             env=env_vars,
@@ -1393,6 +1403,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1420,6 +1432,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1446,6 +1460,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1474,6 +1490,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1501,6 +1519,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1527,6 +1547,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1554,6 +1576,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1589,6 +1613,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,

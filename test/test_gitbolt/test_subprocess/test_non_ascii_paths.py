@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+# coding=utf-8
+
+"""
+Tests for paths with characters outside ASCII. Git reads and writes them as UTF-8 on every system, also where the
+system's code page is another one.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from gitbolt.subprocess.impl.simple import SimpleGitCommand
+
+NAME: str = "h\u00e9llo-\u65e5\u672c.txt"
+NOT_UTF8: bytes = b"caf\xe9.txt"
+"""
+A Latin-1 name, which isn't valid UTF-8.
+"""
+
+
+@pytest.fixture
+def git(repo_local) -> SimpleGitCommand:
+    return SimpleGitCommand(Path(repo_local))
+
+
+def _tree(git: SimpleGitCommand, *names: bytes) -> str:
+    """
+    Make a tree with an empty blob under each name and get its hash.
+
+    ``mktree`` takes any name, also those that the file system of the computer doesn't allow.
+    """
+    blob = git.writing_hash_object_subcmd().hash_object(stdin=b"", w=True).encode()
+    entries = b"".join(b"100644 blob " + blob + b"\t" + name + b"\0" for name in names)
+    return git.subcmd_unchecked().run(["mktree", "-z"], _input=entries, text=False).stdout.decode().strip()
+
+
+def _staged(git: SimpleGitCommand) -> bytes:
+    return git.subcmd_unchecked().run(["ls-files", "-z"], text=False).stdout
+
+
+class TestLsTree:
+    def test_gives_the_name(self, git: SimpleGitCommand):
+        tree = _tree(git, NAME.encode())
+        assert git.ls_tree_subcmd().ls_tree(tree, name_only=True, z=True) == f"{NAME}\0"
+
+    def test_takes_the_name(self, git: SimpleGitCommand):
+        tree = _tree(git, NAME.encode(), b"other")
+        assert git.ls_tree_subcmd().ls_tree(tree, name_only=True, z=True, path=[NAME]) == f"{NAME}\0"
+
+    def test_keeps_the_bytes_that_are_not_utf8(self, git: SimpleGitCommand):
+        tree = _tree(git, NOT_UTF8)
+        name = git.ls_tree_subcmd().ls_tree(tree, name_only=True, z=True)
+        assert name == "caf\udce9.txt\0"
+        assert name.encode("utf-8", "surrogateescape") == NOT_UTF8 + b"\0"
+
+
+class TestAdd:
+    @pytest.fixture(autouse=True)
+    def _file(self, git: SimpleGitCommand):
+        (git.root_dir / NAME).write_text("content")
+
+    def test_takes_the_name_as_an_argument(self, git: SimpleGitCommand):
+        git.add_subcmd().add(NAME)
+        assert _staged(git) == NAME.encode() + b"\0"
+
+    def test_takes_the_name_on_stdin(self, git: SimpleGitCommand):
+        git.add_subcmd().add(pathspec_from_file="-", pathspec_stdin=NAME)
+        assert _staged(git) == NAME.encode() + b"\0"
+
+    def test_gives_the_name_in_its_output(self, git: SimpleGitCommand):
+        quiet = git.git_opts_override(c={"core.quotePath": "false"})
+        assert quiet.add_subcmd().add(NAME, verbose=True) == f"add '{NAME}'"
+
+
+def test_hash_object_takes_the_name_on_stdin(git: SimpleGitCommand):
+    (git.root_dir / NAME).write_bytes(b"content")
+    hashing = git.writing_hash_object_subcmd()
+    assert hashing.hash_object(stdin_paths=[Path(NAME)]) == [hashing.hash_object(stdin=b"content")]

@@ -116,6 +116,9 @@ class GitSubCommand(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
 class LsTree(GitSubCommand, RootDirOp, Protocol):
     """
     Interface for ``git ls-tree`` command.
+
+    Paths are ``str``, and git's side of them is UTF-8 on every system. A path with bytes that aren't UTF-8 has lone
+    surrogates in their place (``errors="surrogateescape"``), and names the same path when given back to git.
     """
 
     @abstractmethod
@@ -147,6 +150,9 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
 class Add(GitSubCommand, RootDirOp, Protocol):
     """
     Interface for ``git add`` command.
+
+    Paths are ``str``, and git's side of them is UTF-8 on every system. A path with bytes that aren't UTF-8 has lone
+    surrogates in their place (``errors="surrogateescape"``), and names the same path when given back to git.
     """
 
     # TODO: `pathspec: str` -> `pathspec_or_path: str | Path`.
