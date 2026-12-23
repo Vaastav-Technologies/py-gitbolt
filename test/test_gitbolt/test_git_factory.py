@@ -27,7 +27,7 @@ class TestCLIGitReturned:
     @pytest.mark.parametrize("opts, envs", [([], {"GIT_AUTHOR_NAME": "suhas"}),
                                       (["--no-pager", "--git-dir=.", "--no-replace-objects"], {}),
                                       (["--no-pager", "--no-replace-objects"], {"GIT_AUTHOR_NAME": "suhas", "GIT_AUTHOR_EMAIL": "ss@ss.ss"}),])
-    def test_cli_git_if_both_provided(self, opts: list[str], envs:dict[str, str]):
+    def test_cli_git_if_both_provided(self, opts: list[str], envs: dict[str, str]):
         assert isinstance(gitbolt.get_git_command(opts=opts, envs=envs), CLISimpleGitCommand)
 
 def test_no_cli_returned_when_both_opts_envs_none():
