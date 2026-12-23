@@ -1660,7 +1660,7 @@ class TestLsTreeSubcmd:
                 SimpleGitCommand().ls_tree_subcmd().ls_tree("HEAD", abbrev=abbrev)  # type: ignore[arg-type] # expects int, provided Any
             assert e.value.exit_code == ERR_DATA_FORMAT_ERR
 
-        @pytest.mark.parametrize("abbrev", [-1, 41, 100])
+        @pytest.mark.parametrize("abbrev", [-1, 65, 100])
         def test_abbrev_must_be_in_range(self, abbrev):
             with pytest.raises(GitExitingException) as e:
                 SimpleGitCommand().ls_tree_subcmd().ls_tree("HEAD", abbrev=abbrev)

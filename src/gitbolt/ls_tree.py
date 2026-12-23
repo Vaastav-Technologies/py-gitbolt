@@ -14,6 +14,11 @@ from vt.utils.errors.error_specs.utils import require_type, require_iterable
 from gitbolt.exceptions import GitExitingException
 from gitbolt.models import GitLsTreeOpts
 
+_MAX_ABBREV: int = 64
+"""
+Length of a SHA-256 hash, the longest that git has. In a SHA-1 repository git takes it too, and gives the full 40 characters.
+"""
+
 
 class LsTreeArgsValidator(Protocol):
     """
@@ -48,7 +53,7 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
         * Enforcing that ``tree_ish`` is a string.
         * Checking that each supported boolean flag (like ``d``, ``r``, ``z``, etc.)
           is a valid boolean if provided.
-        * Validating that ``abbrev`` is an integer between 0 and 40 (inclusive).
+        * Validating that ``abbrev`` is an integer between 0 and 64 (inclusive), the length of a SHA-256 hash.
         * Ensuring ``format_`` is a string if specified.
         * Checking that ``path`` is a list of strings if specified.
 
@@ -87,7 +92,7 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
 
             >>> UtilLsTreeArgsValidator().validate("HEAD", abbrev=100)
             Traceback (most recent call last):
-            gitbolt.exceptions.GitExitingException: ValueError: abbrev must be between 0 and 40.
+            gitbolt.exceptions.GitExitingException: ValueError: abbrev must be between 0 and 64.
 
             >>> UtilLsTreeArgsValidator().validate("HEAD",
             ...                       path="src/")  # type: ignore[arg-type] as path expects list[str] and str is provided.
@@ -140,8 +145,8 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
         if "abbrev" in ls_tree_opts:
             abbrev = ls_tree_opts["abbrev"]
             require_type(abbrev, "abbrev", int, GitExitingException)
-            if not (0 <= abbrev <= 40):
-                errmsg = "abbrev must be between 0 and 40."
+            if not (0 <= abbrev <= _MAX_ABBREV):
+                errmsg = f"abbrev must be between 0 and {_MAX_ABBREV}."
                 raise GitExitingException(
                     errmsg, exit_code=ERR_INVALID_USAGE
                 ) from ValueError(errmsg)
