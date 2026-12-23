@@ -5,8 +5,8 @@
 constants wrt of git commands using subprocess.
 """
 
-import sys
 from typing import Final
+import sys
 
 GIT_CMD: Final[str] = "git"
 GIT_ENCODING: Final[str] = "utf-8" if sys.platform == "win32" else sys.getfilesystemencoding()
