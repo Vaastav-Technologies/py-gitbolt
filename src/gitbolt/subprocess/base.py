@@ -1713,8 +1713,9 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         :param _input: any stdin to be passed to the subprocess.
         :param text: ``_input`` and returns both are str if this value is ``True``. Else, bytes are considered.
         :param subprocess_run_kwargs: additional subprocess keyword arguments. As in ``subprocess.run()``, git gets
-            only the env vars in ``env``, here together with those set on the ``Git``. To add to the current environment,
-            pass ``env={**os.environ, ...}``.
+            only the env vars in ``env``, here together with those set on the ``Git``, over which ``env`` wins. To add
+            to the current environment, pass ``env={**os.environ, ...}``. When the ``Git`` has env vars of its own, pass
+            ``env={**os.environ, **(subcmd.git_envs() or {}), ...}``, so that the current ones don't replace them.
 
         :return: ``CompletedProcess`` capturing all the required stdout, stderr, return-code etc.
         """
