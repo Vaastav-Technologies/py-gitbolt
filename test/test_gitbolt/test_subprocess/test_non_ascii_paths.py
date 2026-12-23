@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from gitbolt.subprocess.hash_object_util import hash_object_stdin_input
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
 
 NAME: str = "h\u00e9llo-\u65e5\u672c.txt"
@@ -71,6 +72,27 @@ class TestAdd:
     def test_gives_the_name_in_its_output(self, git: SimpleGitCommand):
         quiet = git.git_opts_override(c={"core.quotePath": "false"})
         assert quiet.add_subcmd().add(NAME, verbose=True) == f"add '{NAME}'"
+
+
+def test_hash_object_writes_the_bytes_that_are_not_utf8():
+    """
+    Checked on the input itself, as not every file system can hold such a file.
+    """
+    assert hash_object_stdin_input(stdin=None, stdin_paths=[Path("caf\udce9.txt")]) == NOT_UTF8 + b"\n"
+
+
+@pytest.mark.filterwarnings("ignore:Worktree implementations are not stable")
+def test_worktree_list_gives_the_name(git: SimpleGitCommand):
+    git.git_opts_override(c={"user.name": "ss", "user.email": "ss@ss.ss"}).subcmd_unchecked().run(
+        ["commit", "--allow-empty", "-m", "initial commit"]
+    )
+    git.subcmd_unchecked().run(["worktree", "add", "--detach", f"../{NAME}"])
+    assert NAME in git.worktree_subcmd().list_subcmd().list(porcelain=True, z=True)
+
+
+def test_exec_path_gives_the_name():
+    path = Path("h\u00e9llo-\u65e5\u672c")
+    assert SimpleGitCommand().git_opts_override(exec_path=path).exec_path() == path
 
 
 def test_hash_object_takes_the_name_on_stdin(git: SimpleGitCommand):

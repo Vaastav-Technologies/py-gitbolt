@@ -117,8 +117,9 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
     """
     Interface for ``git ls-tree`` command.
 
-    Paths are ``str``, and git's side of them is UTF-8 on every system. A path with bytes that aren't UTF-8 has lone
-    surrogates in their place (``errors="surrogateescape"``), and names the same path when given back to git.
+    Paths are ``str``, and git's side of them is UTF-8 on every system. Bytes that aren't UTF-8 are lone surrogates in the
+    output, as with ``errors="surrogateescape"``. They show only with ``z=True``, as git quotes such paths otherwise.
+    Given back to git, such a path works on POSIX. On Windows git can't take it as an argument.
     """
 
     @abstractmethod
@@ -152,7 +153,8 @@ class Add(GitSubCommand, RootDirOp, Protocol):
     Interface for ``git add`` command.
 
     Paths are ``str``, and git's side of them is UTF-8 on every system. A path with bytes that aren't UTF-8 has lone
-    surrogates in their place (``errors="surrogateescape"``), and names the same path when given back to git.
+    surrogates in their place, as with ``errors="surrogateescape"``. Such a path works in ``pathspec_stdin`` on every
+    system, but as an argument only on POSIX.
     """
 
     # TODO: `pathspec: str` -> `pathspec_or_path: str | Path`.

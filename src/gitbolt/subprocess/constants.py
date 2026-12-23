@@ -15,7 +15,8 @@ Encoding of the paths that git reads and writes, on every system. Python's defau
 GIT_ENCODING_ERRORS: Final[str] = "surrogateescape"
 """
 How bytes that aren't valid in ``GIT_ENCODING`` are handled: they become lone surrogates, as in ``os.fsdecode()`` on
-POSIX, and turn back into the same bytes when passed to git.
+POSIX, and turn back into the same bytes when written to git's stdin. As arguments they do so only on POSIX: git for
+Windows replaces them.
 """
 VERSION_CMD: Final[str] = "version"
 LS_TREE_CMD: Final[str] = "ls-tree"
