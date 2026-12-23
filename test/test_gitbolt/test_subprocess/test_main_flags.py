@@ -29,22 +29,22 @@ FLAGS: list[str] = [
 @pytest.mark.parametrize("git", [SimpleGitCommand(), CLISimpleGitCommand()])
 class TestFlag:
     def test_is_passed_when_true(self, git: SimpleGitCommand, flag: str):
-        args = git.git_opts_override(**{flag: True}).build_main_cmd_args()  # type: ignore[misc] - names are data here
+        args = git.git_opts_override(**{flag: True}).build_main_cmd_args()  # type: ignore[arg-type]  # names are data here
         assert args == [f"--{flag.replace('_', '-')}"]
 
     @pytest.mark.parametrize("value", [False, None, UNSET])
     def test_is_left_out_otherwise(self, git: SimpleGitCommand, flag: str, value: bool | None | Unset):
-        assert git.git_opts_override(**{flag: value}).build_main_cmd_args() == []  # type: ignore[misc] - as above
+        assert git.git_opts_override(**{flag: value}).build_main_cmd_args() == []  # type: ignore[arg-type]  # as above
 
     @pytest.mark.parametrize("value", [False, UNSET])
     def test_undoes_an_earlier_true(self, git: SimpleGitCommand, flag: str, value: bool | Unset):
-        earlier = git.git_opts_override(**{flag: True}, namespace="ns")  # type: ignore[misc] - as above
-        later = earlier.git_opts_override(**{flag: value})  # type: ignore[misc] - as above
+        earlier = git.git_opts_override(**{flag: True}, namespace="ns")  # type: ignore[arg-type]  # as above
+        later = earlier.git_opts_override(**{flag: value})  # type: ignore[arg-type]  # as above
         assert later.build_main_cmd_args() == ["--namespace", "ns"]
 
     def test_can_be_set_again_after_false(self, git: SimpleGitCommand, flag: str):
-        off = git.git_opts_override(**{flag: False})  # type: ignore[misc] - as above
-        args = off.git_opts_override(**{flag: True}).build_main_cmd_args()  # type: ignore[misc] - as above
+        off = git.git_opts_override(**{flag: False})  # type: ignore[arg-type]  # as above
+        args = off.git_opts_override(**{flag: True}).build_main_cmd_args()  # type: ignore[arg-type]  # as above
         assert args == [f"--{flag.replace('_', '-')}"]
 
 
@@ -64,7 +64,17 @@ class TestNoReplaceObjectsEnvVar:
         assert git.git_envs_override(GIT_NO_REPLACE_OBJECTS=False).build_git_envs() == {"GIT_EDITOR": "vi"}
 
 
+@pytest.mark.parametrize("prefer_cli", [True, False])
+def test_false_keeps_what_was_given_as_plain_opts_and_envs(prefer_cli: bool):
+    git = CLISimpleGitCommand(
+        opts=["--no-pager"], envs={"GIT_NO_REPLACE_OBJECTS": "1"}, prefer_cli=prefer_cli
+    )
+    overridden = git.git_opts_override(no_pager=False).git_envs_override(GIT_NO_REPLACE_OBJECTS=False)
+    assert overridden.build_main_cmd_args() == ["--no-pager"]
+    assert overridden.build_git_envs() == {"GIT_NO_REPLACE_OBJECTS": "1"}
+
+
 @pytest.mark.parametrize("name", ["GIT_ADVICE", "GIT_TERMINAL_PROMPT", "GIT_CONFIG_NOSYSTEM", "GIT_TRACE"])
 def test_other_boolean_env_vars_still_pass_false(name: str):
-    git = SimpleGitCommand().git_envs_override(**{name: False})  # type: ignore[misc] - names are data here
+    git = SimpleGitCommand().git_envs_override(**{name: False})  # type: ignore[arg-type]  # names are data here
     assert git.build_git_envs() == {name: "False"}

@@ -25,7 +25,7 @@ class GitOpts(TypedDict, total=False):
     For example, in ``git --no-pager log -1 master`` git command, ``--no-pager`` is the main command option.
 
     A ``bool`` option is a flag: ``True`` passes it to git and ``False`` leaves it out, also when that overrides an
-    earlier ``True``.
+    earlier ``True``. It doesn't remove a flag that was given to the ``Git`` as plain text.
     """
 
     C: Sequence[Path] | Unset | None
@@ -298,6 +298,7 @@ class GitNetworkEnvVars(TypedDict, total=False):
     GIT_NO_REPLACE_OBJECTS: Literal[1] | bool | Unset
     """
     Git takes this as on whenever it is set, whatever its value. So ``False`` leaves it out.
+    It doesn't remove one that is in a plain environment given to the ``Git``.
     """
 
 
