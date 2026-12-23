@@ -9,6 +9,7 @@ from abc import abstractmethod
 from typing import Protocol, Unpack, override
 
 from gitbolt.subprocess.constants import LS_TREE_CMD
+from gitbolt.subprocess.utils.main_cmd import end_of_options_args
 from gitbolt.models import GitLsTreeOpts
 
 
@@ -131,12 +132,12 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         * With paths::
 
         >>> builder.build("HEAD", path=["src", "README.md"])
-        ['ls-tree', 'HEAD', 'src', 'README.md']
+        ['ls-tree', 'HEAD', '--', 'src', 'README.md']
 
         * With flags and paths::
 
         >>> builder.build("HEAD", r=True, path=["src/module.py"])
-        ['ls-tree', '-r', 'HEAD', 'src/module.py']
+        ['ls-tree', '-r', 'HEAD', '--', 'src/module.py']
 
         * All supported options::
 
@@ -156,7 +157,7 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         ...     format_="%(objectname) %(path)",
         ...     path=["dir1", "dir2/file.txt"]
         ... )
-        ['ls-tree', '-d', '-r', '-t', '-l', '-z', '--name-only', '--object-only', '--full-name', '--full-tree', '--abbrev=10', '--format', '%(objectname) %(path)', 'HEAD', 'dir1', 'dir2/file.txt']
+        ['ls-tree', '-d', '-r', '-t', '-l', '-z', '--name-only', '--object-only', '--full-name', '--full-tree', '--abbrev=10', '--format', '%(objectname) %(path)', 'HEAD', '--', 'dir1', 'dir2/file.txt']
 
         * Empty or falsy values, mostly will fail at validation::
 
@@ -183,7 +184,7 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         sub_cmd_args.extend(self.format_arg(ls_tree_opts.get("format_")))
 
         sub_cmd_args.extend(self.tree_ish_arg(tree_ish))
-        sub_cmd_args.extend(self.path_args(ls_tree_opts.get("path")))
+        sub_cmd_args.extend(end_of_options_args(self.path_args(ls_tree_opts.get("path"))))
 
         return sub_cmd_args
 

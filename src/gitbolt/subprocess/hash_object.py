@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Protocol, override, Literal
 
 from gitbolt.subprocess.constants import HASH_OBJECT_CMD
+from gitbolt.subprocess.utils.main_cmd import end_of_options_args
 
 
 class HashObjectCLIArgsBuilder(Protocol):
@@ -75,34 +76,34 @@ class IndividuallyOverridableHOCAB(HashObjectCLIArgsBuilder):
         Basic usage with one file:
 
         >>> builder.build(Path("file.txt"))
-        ['hash-object', '-t', 'blob', 'file.txt']
+        ['hash-object', '-t', 'blob', '--', 'file.txt']
 
         Using boolean flags:
 
         >>> builder.build(Path("file.txt"), no_filters=True, literally=True)
-        ['hash-object', '-t', 'blob', '--no-filters', '--literally', 'file.txt']
+        ['hash-object', '-t', 'blob', '--no-filters', '--literally', '--', 'file.txt']
 
         Using type and write:
 
         >>> builder.build(Path("file.txt"), t="commit", w=True)
-        ['hash-object', '-w', '-t', 'commit', 'file.txt']
+        ['hash-object', '-w', '-t', 'commit', '--', 'file.txt']
 
         Using --path:
 
         >>> _path = Path("filters/file.txt")
         >>> builder.build(Path("file.txt"), path=_path) == [
-        ...     "hash-object", "-t", "blob", f"--path={_path}", "file.txt"]
+        ...     "hash-object", "-t", "blob", f"--path={_path}", "--", "file.txt"]
         True
 
         Using multiple files:
 
         >>> builder.build(Path("a.txt"), Path("b.txt"))
-        ['hash-object', '-t', 'blob', 'a.txt', 'b.txt']
+        ['hash-object', '-t', 'blob', '--', 'a.txt', 'b.txt']
 
         Using --stdin:
 
         >>> builder.build(Path("a.txt"), stdin=b"extra")
-        ['hash-object', '-t', 'blob', '--stdin', 'a.txt']
+        ['hash-object', '-t', 'blob', '--stdin', '--', 'a.txt']
 
         Using --stdin only:
 
@@ -122,7 +123,7 @@ class IndividuallyOverridableHOCAB(HashObjectCLIArgsBuilder):
         sub_cmd_args.extend(self.literally_arg(literally))
         sub_cmd_args.extend(self.stdin_arg(stdin))
         sub_cmd_args.extend(self.stdin_paths_arg(stdin_paths))
-        sub_cmd_args.extend(self.file_path_args(file_path, *file_paths))
+        sub_cmd_args.extend(end_of_options_args(self.file_path_args(file_path, *file_paths)))
         return sub_cmd_args
 
     def w_arg(self, w: bool | None) -> list[str]:

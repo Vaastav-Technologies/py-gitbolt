@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Protocol, Unpack, override, Literal
 
 from gitbolt.subprocess.constants import ADD_CMD
+from gitbolt.subprocess.utils.main_cmd import end_of_options_args
 from gitbolt.models import GitAddOpts
 
 
@@ -95,27 +96,27 @@ class IndividuallyOverridableACAB(AddCLIArgsBuilder):
         Basic usage with one pathspec:
 
         >>> builder.build("file.txt")
-        ['add', 'file.txt']
+        ['add', '--', 'file.txt']
 
         Using boolean flags:
 
         >>> builder.build("file.txt", verbose=True, dry_run=True)
-        ['add', '--verbose', '--dry-run', 'file.txt']
+        ['add', '--verbose', '--dry-run', '--', 'file.txt']
 
         Using tri-state options:
 
         >>> builder.build("file.txt", no_all=True, no_ignore_removal=False)
-        ['add', '--no-all', '--ignore-removal', 'file.txt']
+        ['add', '--no-all', '--ignore-removal', '--', 'file.txt']
 
         Using optional value flag:
 
         >>> builder.build("file.txt", chmod='+x')
-        ['add', '--chmod=+x', 'file.txt']
+        ['add', '--chmod=+x', '--', 'file.txt']
 
         Using multiple pathspecs:
 
         >>> builder.build("src", "tests", verbose=True)
-        ['add', '--verbose', 'src', 'tests']
+        ['add', '--verbose', '--', 'src', 'tests']
 
         With pathspec_from_file (as a file path):
 
@@ -138,7 +139,7 @@ class IndividuallyOverridableACAB(AddCLIArgsBuilder):
         ...               patch=True, edit=True, no_all=False, no_ignore_removal=True, sparse=True,
         ...               intent_to_add=True, refresh=True, ignore_errors=True, ignore_missing=True,
         ...               renormalize=True, chmod='-x')
-        ['add', '--verbose', '--dry-run', '--force', '--interactive', '--patch', '--edit', '--all', '--no-ignore-removal', '--sparse', '--intent-to-add', '--refresh', '--ignore-errors', '--ignore-missing', '--renormalize', '--chmod=-x', 'src/file.py']
+        ['add', '--verbose', '--dry-run', '--force', '--interactive', '--patch', '--edit', '--all', '--no-ignore-removal', '--sparse', '--intent-to-add', '--refresh', '--ignore-errors', '--ignore-missing', '--renormalize', '--chmod=-x', '--', 'src/file.py']
         """
         sub_cmd_args = [ADD_CMD]
 
@@ -173,7 +174,7 @@ class IndividuallyOverridableACAB(AddCLIArgsBuilder):
         # region non GitOpts members
         sub_cmd_args.extend(self.pathspec_file_nul_arg(pathspec_file_nul))
         sub_cmd_args.extend(self.pathspec_from_file_arg(pathspec_from_file))
-        sub_cmd_args.extend(self.pathspec_arg(pathspec, *pathspecs))
+        sub_cmd_args.extend(end_of_options_args(self.pathspec_arg(pathspec, *pathspecs)))
         # endregion
 
         return sub_cmd_args

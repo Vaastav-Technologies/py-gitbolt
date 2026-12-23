@@ -45,7 +45,8 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
         passed to the ``git ls-tree`` subcommand.
 
         This includes:
-        * Enforcing that ``tree_ish`` is a string.
+        * Enforcing that ``tree_ish`` is a string, and does not start with ``-``, as git would read it as an option.
+          Give the full name of a ref that does, like ``refs/heads/-x``.
         * Checking that each supported boolean flag (like ``d``, ``r``, ``z``, etc.)
           is a valid boolean if provided.
         * Validating that ``abbrev`` is an integer between 0 and 40 (inclusive).
@@ -77,6 +78,10 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
             Traceback (most recent call last):
             gitbolt.exceptions.GitExitingException: TypeError: 'tree_ish' must be a string
 
+            >>> UtilLsTreeArgsValidator().validate("-r")
+            Traceback (most recent call last):
+            gitbolt.exceptions.GitExitingException: ValueError: 'tree_ish' must not start with '-'
+
             >>> UtilLsTreeArgsValidator().validate("HEAD", abbrev="abc") # type: ignore[arg-type] # abbrev expects int and str is provided
             Traceback (most recent call last):
             gitbolt.exceptions.GitExitingException: TypeError: 'abbrev' must be an int
@@ -105,6 +110,11 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
             gitbolt.exceptions.GitExitingException: TypeError: 'z' must be a boolean
         """
         require_type(tree_ish, "tree_ish", str, GitExitingException)
+        if tree_ish.startswith("-"):
+            errmsg = "'tree_ish' must not start with '-'"
+            raise GitExitingException(
+                errmsg, exit_code=ERR_INVALID_USAGE
+            ) from ValueError(errmsg)
 
         bool_keys: list[
             Literal[

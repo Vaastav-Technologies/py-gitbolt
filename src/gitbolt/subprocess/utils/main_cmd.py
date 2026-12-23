@@ -179,6 +179,30 @@ def git_main_cmd_pair_flag_args(val: Any, cmd_flag: str) -> list[str]:
     return [cmd_flag, str(val)] if not_none_not_unset(val) else []
 
 
+def end_of_options_args(paths: list[str]) -> list[str]:
+    """
+    Get the paths as subcommand arguments, after a ``--`` that ends the options.
+
+    Without the ``--``, git reads a path that starts with ``-`` as an option.
+
+    Examples:
+
+      * Paths come after a ``--``:
+
+        >>> end_of_options_args(["-A", "a.txt"])
+        ['--', '-A', 'a.txt']
+
+      * No ``--`` is needed when there are no paths:
+
+        >>> end_of_options_args([])
+        []
+
+    :param paths: the paths, or pathspecs, to pass to a git subcommand.
+    :return: ``--`` followed by the paths, or an empty list when there are none.
+    """
+    return ["--", *paths] if paths else []
+
+
 def git_main_opts_clean_cap_c(main_opts: list[str]) -> list[str]:
     """
     Clean the cap C of -C CLI options from the CLI command list. This function removes the ``-C`` CLI option and its
