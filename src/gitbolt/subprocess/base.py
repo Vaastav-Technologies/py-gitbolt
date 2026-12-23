@@ -1712,7 +1712,9 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         :param subprocess_run_args: additional subprocess positionals.
         :param _input: any stdin to be passed to the subprocess.
         :param text: ``_input`` and returns both are str if this value is ``True``. Else, bytes are considered.
-        :param subprocess_run_kwargs: additional subprocess keyword arguments.
+        :param subprocess_run_kwargs: additional subprocess keyword arguments. As in ``subprocess.run()``, git gets
+            only the env vars in ``env``, here together with those set on the ``Git``. To add to the current environment,
+            pass ``env={**os.environ, ...}``.
 
         :return: ``CompletedProcess`` capturing all the required stdout, stderr, return-code etc.
         """
@@ -1769,7 +1771,7 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         :param subcommand_args: the full subcommand argument list.
         :param popen_args: additional subprocess positionals.
         :param text: ``_input`` and returns both are str if this value is ``True``. Else, bytes are considered.
-        :param popen_kwargs: additional subprocess keyword arguments.
+        :param popen_kwargs: additional subprocess keyword arguments. ``env`` works as in ``run()``.
 
         :return: ``Popen`` capturing all the required stdout, stderr etc and streaming stdin.
         """
@@ -1825,11 +1827,31 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         Skips values that are ``Unset`` or ``None``-like using ``not_none_not_unset()``.
         Converts ``Path`` and ``datetime`` instances to ``str``.
 
+        Examples:
+
+          * Extra env vars are added to those of the ``Git``, and win over them:
+
+            >>> import gitbolt
+            >>> _git = gitbolt.get_git_command()
+            >>> _subcmd = _git.git_envs_override(GIT_ADVICE=False, GIT_EDITOR="vi").subcmd_unchecked()
+            >>> _subcmd.git_envs({"GIT_EDITOR": "nano"})
+            {'GIT_ADVICE': 'False', 'GIT_EDITOR': 'nano'}
+
+          * They are kept when the ``Git`` has no env vars of its own:
+
+            >>> _git.subcmd_unchecked().git_envs({"GIT_EDITOR": "nano"})
+            {'GIT_EDITOR': 'nano'}
+
+          * Without env vars on either side the result is ``None``, which lets git inherit the whole environment:
+
+            >>> assert _git.subcmd_unchecked().git_envs() is None
+
         :param extra_git_envs: extraneous git envs supplied by the caller. These will be merged into the resultant
-            git envs and then returned.
-        :return: A cleaned and normalized GitEnvVars dict suitable for use in subprocesses.
+            git envs and then returned. ``None`` adds nothing. ``{}`` is an empty environment, not "no env vars".
+        :return: A cleaned and normalized GitEnvVars dict suitable for use in subprocesses. It is ``None`` when neither
+            the ``Git`` nor the caller gives any env vars.
         """
         env_vars = self.git.build_git_envs()
-        if extra_git_envs and env_vars is not None:
-            env_vars.update(extra_git_envs)
-        return env_vars
+        if extra_git_envs is None:
+            return env_vars
+        return (env_vars or {}) | extra_git_envs
