@@ -5,12 +5,16 @@
 constants wrt of git commands using subprocess.
 """
 
+import sys
 from typing import Final
 
 GIT_CMD: Final[str] = "git"
-GIT_ENCODING: Final[str] = "utf-8"
+GIT_ENCODING: Final[str] = "utf-8" if sys.platform == "win32" else sys.getfilesystemencoding()
 """
-Encoding of the paths that git reads and writes, on every system. Python's default is the system's code page.
+Encoding of the paths in git's output and stdin.
+
+Git for Windows always uses UTF-8, whatever the system's code page is. On POSIX git passes on the bytes of a name, so
+it is the encoding that Python uses for file names and arguments. A path that git gives can then be given back to it.
 """
 GIT_ENCODING_ERRORS: Final[str] = "surrogateescape"
 """

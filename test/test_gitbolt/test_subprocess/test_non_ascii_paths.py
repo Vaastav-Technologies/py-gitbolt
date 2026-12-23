@@ -2,14 +2,17 @@
 # coding=utf-8
 
 """
-Tests for paths with characters outside ASCII. Git reads and writes them as UTF-8 on every system, also where the
-system's code page is another one.
+Tests for paths with characters outside ASCII. Git for Windows reads and writes them as UTF-8, also where the system's
+code page is another one.
 """
 
+import os
 from pathlib import Path
 
 import pytest
 
+from gitbolt.subprocess.constants import GIT_ENCODING, GIT_ENCODING_ERRORS
+from gitbolt.subprocess.exceptions import GitCmdException
 from gitbolt.subprocess.hash_object_util import hash_object_stdin_input
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
 
@@ -69,9 +72,22 @@ class TestAdd:
         git.add_subcmd().add(pathspec_from_file="-", pathspec_stdin=NAME)
         assert _staged(git) == NAME.encode() + b"\0"
 
+    def test_keeps_the_bytes_that_are_not_utf8_on_stdin(self, git: SimpleGitCommand):
+        """
+        Checked on git's error, which repeats the name, as not every file system can hold such a file.
+        """
+        with pytest.raises(GitCmdException, match="caf\udce9.txt"):
+            git.add_subcmd().add(pathspec_from_file="-", pathspec_stdin="caf\udce9.txt")
+
     def test_gives_the_name_in_its_output(self, git: SimpleGitCommand):
-        quiet = git.git_opts_override(c={"core.quotePath": "false"})
-        assert quiet.add_subcmd().add(NAME, verbose=True) == f"add '{NAME}'"
+        assert git.add_subcmd().add(NAME, verbose=True) == f"add '{NAME}'"
+
+
+def test_output_is_read_in_the_encoding_of_the_arguments():
+    """
+    Otherwise a path from git's output would be another path when given back as an argument.
+    """
+    assert os.fsencode(NAME).decode(GIT_ENCODING, GIT_ENCODING_ERRORS) == NAME
 
 
 def test_hash_object_writes_the_bytes_that_are_not_utf8():
