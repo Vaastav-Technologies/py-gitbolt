@@ -126,8 +126,8 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
 
         :param tree_ish: A tree-ish identifier (commit SHA, branch name, etc.).
         :param ls_tree_opts: Keyword arguments mapping to supported options for ``git ls-tree``.
-        :return: ``ls-tree`` output as git gives it, without the final line ending. Spaces in it are kept, as they can
-            be part of a path. With ``z=True`` the output has no line ending, and nothing is removed.
+        :return: ``ls-tree`` output without the final line ending. Spaces in it are kept, as they can be part of a
+            path. With ``z=True`` each entry ends with a NUL instead of a line ending, so nothing is removed.
         """
         ...
 
