@@ -250,17 +250,6 @@ class GitSSHEnvVars(TypedDict, total=False):
     GIT_SSH_COMMAND: str | Unset
 
 
-class GitTraceEnvVars(TypedDict, total=False):
-    """
-    Env vars mirroring: https://git-scm.com/docs/git#_system
-    """
-
-    GIT_TRACE: Literal[1, 2] | bool | Path | Unset
-    GIT_TRACE_SETUP: Literal[1, 2] | bool | Path | Unset
-    GIT_TRACE_PERFORMANCE: Literal[1, 2] | bool | Path | Unset
-    GIT_TRACE_PACKET: Literal[1, 2] | bool | Path | Unset
-
-
 class GitConfigEnvVars(TypedDict, total=False):
     """
     Env vars mirroring: https://git-scm.com/docs/git#_system
@@ -301,17 +290,11 @@ Takes values as declared in https://git-scm.com/docs/git#Documentation/git.txt-c
 """
 
 
-class GitLogEnvVars(TypedDict, total=False):
+class GitTraceEnvVars(TypedDict, total=False):
     """
-    Git environment variables related to git's internal debugging, logging, and performance tracing.
+    Env vars mirroring: https://git-scm.com/docs/git#_git_trace
 
-    These allow developers and advanced users to inspect Git's internal behavior.
-    For details, see: https://git-scm.com/docs/git
-
-    All variables support:
-    - `False` or `0`: disabled
-    - `True` or 1–9: write trace to stderr
-    - `Path`: write trace to file
+    ``GitLogEnvVars`` adds the rest of the trace env vars to these.
     """
 
     GIT_TRACE: GIT_TRACE_TYPE | Unset
@@ -338,6 +321,20 @@ class GitLogEnvVars(TypedDict, total=False):
     """
     Logs performance data including timing metrics for Git operations.
     Docs: https://git-scm.com/docs/git#Documentation/git.txt-codeGITTRACEPERFORMANCEcode
+    """
+
+
+class GitLogEnvVars(GitTraceEnvVars, total=False):
+    """
+    Git environment variables related to git's internal debugging, logging, and performance tracing.
+
+    These allow developers and advanced users to inspect Git's internal behavior.
+    For details, see: https://git-scm.com/docs/git
+
+    All variables support:
+    - `False` or `0`: disabled
+    - `True` or 1–9: write trace to stderr
+    - `Path`: write trace to file
     """
 
     GIT_TRACE_PACK_ACCESS: GIT_TRACE_TYPE | Unset
@@ -383,7 +380,7 @@ class GitEnvVars(
     GitCommitEnvVars,
     GitEditorEnvVars,
     GitSSHEnvVars,
-    GitTraceEnvVars,
+    GitLogEnvVars,
     GitConfigEnvVars,
     GitRepoEnvVars,
     GitNetworkEnvVars,
