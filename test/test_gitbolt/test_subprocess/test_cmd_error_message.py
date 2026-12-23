@@ -18,7 +18,8 @@ STDERR: str = "fatal: Needed a single revision\n"
 
 
 @pytest.fixture
-def git(repo_local) -> SimpleGitCommand:
+def git(repo_local, monkeypatch: pytest.MonkeyPatch) -> SimpleGitCommand:
+    monkeypatch.setenv("LC_ALL", "C")  # git translates its messages, and the tests compare them
     return SimpleGitCommand(Path(repo_local))
 
 
