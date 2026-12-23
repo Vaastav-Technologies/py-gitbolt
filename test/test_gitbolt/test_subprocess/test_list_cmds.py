@@ -43,3 +43,14 @@ def test_git_applies_every_group():
     helpers = {name for name in _listed("builtins") if "--" in name}
     assert helpers
     assert _listed("builtins", "nohelpers") == _listed("builtins") - helpers
+
+
+def test_options_apply_only_when_set_before_list_cmds(repo_local):
+    in_repo = SimpleGitCommand().git_opts_override(C=[repo_local])
+    in_repo.subcmd_unchecked().run(["config", "alias.gitbolt-test", "status"])
+
+    before = in_repo.git_opts_override(list_cmds=["alias"])
+    after = SimpleGitCommand().git_opts_override(list_cmds=["alias"]).git_opts_override(C=[repo_local])
+
+    assert "gitbolt-test" in before.subcmd_unchecked().run([], text=True).stdout.splitlines()
+    assert "gitbolt-test" not in after.subcmd_unchecked().run([], text=True).stdout.splitlines()
