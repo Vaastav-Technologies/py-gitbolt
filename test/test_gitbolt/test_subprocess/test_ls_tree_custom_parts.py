@@ -39,7 +39,7 @@ class NamesOnlyBuilder(IndividuallyOverridableLTCAB):
 @pytest.fixture
 def git(repo_local) -> SimpleGitCommand:
     """
-    Get a ``Git`` with the custom parts, in a repository whose index has the file ``a-file``.
+    Get a plain ``Git`` in a repository whose index has the file ``a-file``.
     """
     root = Path(repo_local)
     (root / "a-file").write_text("a-file")
