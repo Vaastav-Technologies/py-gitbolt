@@ -27,19 +27,19 @@ Each name in gitbolt, with the env var that git gets.
 @pytest.mark.parametrize("git", [SimpleGitCommand(), CLISimpleGitCommand()])
 class TestProxyOverride:
     def test_is_given_in_lower_case(self, git: SimpleGitCommand, name: str, git_name: str):
-        overridden = git.git_envs_override(**{name: "p:1"})  # type: ignore[misc] - names are data here
+        overridden = git.git_envs_override(**{name: "p:1"})  # type: ignore[arg-type]  # names are data here
         assert overridden.build_git_envs() == {git_name: "p:1"}
 
     def test_is_kept_by_a_later_override(self, git: SimpleGitCommand, name: str, git_name: str):
-        overridden = git.git_envs_override(**{name: "p:1"}).git_envs_override(GIT_EDITOR="vi")  # type: ignore[misc] - as above
+        overridden = git.git_envs_override(**{name: "p:1"}).git_envs_override(GIT_EDITOR="vi")  # type: ignore[arg-type]  # as above
         assert overridden.build_git_envs() == {git_name: "p:1", "GIT_EDITOR": "vi"}
 
     def test_is_replaced_by_a_later_one(self, git: SimpleGitCommand, name: str, git_name: str):
-        overridden = git.git_envs_override(**{name: "p:1"}).git_envs_override(**{name: "p:2"})  # type: ignore[misc] - as above
+        overridden = git.git_envs_override(**{name: "p:1"}).git_envs_override(**{name: "p:2"})  # type: ignore[arg-type]  # as above
         assert overridden.build_git_envs() == {git_name: "p:2"}
 
     def test_is_dropped_by_unset(self, git: SimpleGitCommand, name: str, git_name: str):
-        overridden = git.git_envs_override(**{name: "p:1"}).git_envs_override(**{name: UNSET})  # type: ignore[misc] - as above
+        overridden = git.git_envs_override(**{name: "p:1"}).git_envs_override(**{name: UNSET})  # type: ignore[arg-type]  # as above
         assert overridden.build_git_envs() == {}
 
 
