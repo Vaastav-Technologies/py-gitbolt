@@ -128,6 +128,7 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
         :param ls_tree_opts: Keyword arguments mapping to supported options for ``git ls-tree``.
         :return: ``ls-tree`` output without the final line ending. Spaces in it are kept, as they can be part of a
             path. With ``z=True`` each entry ends with a NUL instead of a line ending, so nothing is removed.
+        :raises GitExitingException: when an argument has the wrong type, or a value that is refused.
         """
         ...
 
