@@ -761,7 +761,8 @@ class LsTreeCommand(LsTree, GitSubcmdCommand, Protocol):
             env=env_vars,
         )
 
-        return result.stdout.strip()
+        # Only the final line ending goes: git doesn't quote spaces, so any other whitespace can be part of a path.
+        return result.stdout.removesuffix("\n")
 
     @property
     def cli_args_builder(self) -> LsTreeCLIArgsBuilder:
