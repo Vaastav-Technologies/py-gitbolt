@@ -29,7 +29,7 @@ from gitbolt.subprocess.runner.simple import SimpleGitCR as _SimpleGitCR
 # endregion
 
 
-def get_git(git_root_dir: Path = Path.cwd()) -> Git:
+def get_git(git_root_dir: Path | None = None) -> Git:
     """
     Get operational and programmatic ``Git``.
 
@@ -42,7 +42,8 @@ def get_git(git_root_dir: Path = Path.cwd()) -> Git:
     >>> git = gitbolt.get_git()
     >>> assert git.version().version() == subprocess.run(['git', 'version'], capture_output=True, text=True).stdout.strip()
 
-    :param git_root_dir: Path to the git repo root directory. Defaults to current working directory.
+    :param git_root_dir: Path to the git repo root directory. ``None`` uses the working directory at the time of this
+        call. Changing the working directory later does not change it.
     :returns: The ``Git`` instance with all subcommands.
     """
 
@@ -50,7 +51,7 @@ def get_git(git_root_dir: Path = Path.cwd()) -> Git:
 
 
 def get_git_command(
-    git_root_dir: Path = Path.cwd(),
+    git_root_dir: Path | None = None,
     *,
     git_prog: str | Path = GIT_CMD,
     opts: list[str] | None = None,
@@ -73,7 +74,8 @@ def get_git_command(
 
     >>> assert git.subcmd_unchecked().run(["version"], text=True).stdout.strip() == subprocess.run(['git', 'version'], capture_output=True, text=True).stdout.strip()
 
-    :param git_root_dir: Path to the git repo root directory. Defaults to current working directory.
+    :param git_root_dir: Path to the git repo root directory. ``None`` uses the working directory at the time of this
+        call. Changing the working directory later does not change it.
     :param git_prog: git program name/location. Useful when user wants to run a separate git version/git emulator.
     :param opts: main git cli options. The main git command options like ``--no-replace-objects``, ``--no-pager``, ``-C`` etc are git main command args.
     :param envs: main git cli environment variables (env vars). Not supplying any env vars (default behavior: ``None``)

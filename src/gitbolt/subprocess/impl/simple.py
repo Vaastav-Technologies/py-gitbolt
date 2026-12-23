@@ -415,7 +415,7 @@ class SimpleGitCommand(GitCommand, RootDirOp):
 
     def __init__(
         self,
-        git_root_dir: Path = Path.cwd(),
+        git_root_dir: Path | None = None,
         runner: GitCommandRunner = SimpleGitCR(),
         *,
         version_subcmd: VersionCommand | None = None,
@@ -426,8 +426,12 @@ class SimpleGitCommand(GitCommand, RootDirOp):
         worktree_subcmd: WorktreeCommand | None = None,
         subcmd_unchecked: UncheckedSubcmd | None = None,
     ):
+        """
+        :param git_root_dir: Path to the git repo root directory. ``None`` uses the working directory at the time of this
+            call. Changing the working directory later does not change it.
+        """
         super().__init__(runner)
-        self.git_root_dir = git_root_dir
+        self.git_root_dir = Path.cwd() if git_root_dir is None else git_root_dir
         self._version_subcmd = version_subcmd or VersionCommandImpl(self)
         self._ls_tree = ls_tree_subcmd or LsTreeCommandImpl(self.root_dir, self)
         self._add_subcmd = add_subcmd or AddCommandImpl(self.root_dir, self)
@@ -532,7 +536,7 @@ class CLISimpleGitCommand(SimpleGitCommand):
 
     def __init__(
         self,
-        git_root_dir: Path = Path.cwd(),
+        git_root_dir: Path | None = None,
         runner: GitCommandRunner = SimpleGitCR(),
         *,
         opts: list[str] | None = None,
@@ -547,6 +551,7 @@ class CLISimpleGitCommand(SimpleGitCommand):
         subcmd_unchecked: UncheckedSubcmd | None = None,
     ):
         """
+        :param git_root_dir: Path to the git repo root directory, as in ``SimpleGitCommand``.
         :param opts: main git cli options.
         :param envs: main git cli environment variables (env vars). Not supplying any env
             vars (default behavior: ``None``) simply supplies all the env vars to the underlying runner.
