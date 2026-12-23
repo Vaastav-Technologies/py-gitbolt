@@ -51,7 +51,5 @@ class TestRootDir:
         monkeypatch.chdir(tmp_path / "other")
         assert git.git_opts_override(no_advice=True).root_dir == before
 
-    def test_is_the_given_one(
-        self, factory: Callable[..., Any], tmp_path: Path
-    ):
+    def test_is_the_given_one(self, factory: Callable[..., Any], tmp_path: Path):
         assert factory(tmp_path).root_dir == tmp_path
