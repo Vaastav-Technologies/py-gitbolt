@@ -12,8 +12,7 @@ Date format: YYYY-MM-DD
 ### Changed
 
 - The pytest fixtures `repo_root`, `repo_remote` and `repo_local` now return
-  `pathlib.Path` objects. Replace `path.write("text")` with `path.write_text("text")`
-  and `path.join("file")` with `path / "file"`.
+  `pathlib.Path` objects.
 
 ## [0.0.1.dev2] - 2026-11-24
 
