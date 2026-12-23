@@ -124,9 +124,11 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
         All the parameters are mirrors of the parameters of ``git ls-tree`` CLI command
         from `git ls-tree documentation <https://git-scm.com/docs/git-ls-tree>`_.
 
-        :param tree_ish: A tree-ish identifier (commit SHA, branch name, etc.).
+        :param tree_ish: A tree-ish identifier (commit SHA, branch name, etc.). It must not start with ``-``: give the
+            full name of such a ref, like ``refs/tags/-x``.
         :param ls_tree_opts: Keyword arguments mapping to supported options for ``git ls-tree``.
         :return: ``ls-tree`` output.
+        :raises GitExitingException: when an argument is invalid, such as a ``tree_ish`` that starts with ``-``.
         """
         ...
 
