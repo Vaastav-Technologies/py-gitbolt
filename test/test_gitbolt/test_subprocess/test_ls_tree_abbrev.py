@@ -26,10 +26,13 @@ def _git_and_blob(root: Path, object_format: str) -> tuple[SimpleGitCommand, str
 
 
 @pytest.mark.parametrize("object_format, abbrev, length", [
+    ("sha1", 0, 40),
+    ("sha1", 1, 4),
     ("sha1", 7, 7),
     ("sha1", 40, 40),
     ("sha1", 41, 40),
     ("sha1", 64, 40),
+    ("sha256", 0, 64),
     ("sha256", 7, 7),
     ("sha256", 41, 41),
     ("sha256", 50, 50),
