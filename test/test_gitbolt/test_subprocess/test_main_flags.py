@@ -63,6 +63,16 @@ class TestNoReplaceObjectsEnvVar:
         git = SimpleGitCommand().git_envs_override(GIT_NO_REPLACE_OBJECTS=True, GIT_EDITOR="vi")
         assert git.git_envs_override(GIT_NO_REPLACE_OBJECTS=False).build_git_envs() == {"GIT_EDITOR": "vi"}
 
+    @pytest.mark.parametrize("value, content", [(True, "original"), (False, "replacement"), (UNSET, "replacement")])
+    def test_is_obeyed_by_git(self, repo_local, value, content: str):
+        git = SimpleGitCommand(repo_local)
+        hash_object = git.writing_hash_object_subcmd()
+        original = hash_object.hash_object(stdin=b"original", w=True)
+        replacement = hash_object.hash_object(stdin=b"replacement", w=True)
+        git.subcmd_unchecked().run(["replace", original, replacement])
+        overridden = git.git_envs_override(GIT_NO_REPLACE_OBJECTS=value)
+        assert overridden.subcmd_unchecked().run(["cat-file", "-p", original], text=True).stdout == content
+
 
 @pytest.mark.parametrize("prefer_cli", [True, False])
 def test_false_keeps_what_was_given_as_plain_opts_and_envs(prefer_cli: bool):
