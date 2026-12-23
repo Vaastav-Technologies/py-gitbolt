@@ -286,12 +286,31 @@ class GitRepoEnvVars(TypedDict, total=False):
 class GitNetworkEnvVars(TypedDict, total=False):
     """
     Git network related env vars.
+
+    The proxy env vars are named in upper case here, like the others, but git gets them in lower case: that works on every
+    system, while git ignores ``HTTP_PROXY`` on systems other than Windows. Only the names set by ``git_envs_override()``
+    are changed so. The ``envs`` of ``get_git_command()``, and the ``env`` of ``run()`` and ``popen()``, go to git as they
+    are. The ``http.proxy`` config wins over the proxy env vars.
     """
 
     GIT_TERMINAL_PROMPT: Literal[0, 1] | bool | Unset
     GIT_HTTP_USER_AGENT: str | Unset
-    GIT_HTTP_PROXY: str | Unset
-    GIT_HTTPS_PROXY: str | Unset
+    HTTP_PROXY: str | Unset
+    """
+    Proxy for ``http://`` remotes. Git gets it as ``http_proxy``.
+    """
+    HTTPS_PROXY: str | Unset
+    """
+    Proxy for ``https://`` remotes. Git gets it as ``https_proxy``.
+    """
+    ALL_PROXY: str | Unset
+    """
+    Proxy for remotes that the other two don't cover. Git gets it as ``all_proxy``.
+    """
+    NO_PROXY: str | Unset
+    """
+    Comma-separated hosts to reach without a proxy. Git gets it as ``no_proxy``.
+    """
     GIT_NO_REPLACE_OBJECTS: Literal[1] | bool | Unset
 
 
