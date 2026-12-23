@@ -5,6 +5,8 @@
 Tests for the ``list_cmds`` main option.
 """
 
+from collections.abc import Sequence
+
 import pytest
 from vt.utils.commons.commons.core_py import UNSET, Unset
 
@@ -16,12 +18,12 @@ from gitbolt.subprocess.impl.simple import SimpleGitCommand
     (["builtins", "nohelpers"], ["--list-cmds=builtins,nohelpers"]),
     (("main", "others", "alias"), ["--list-cmds=main,others,alias"]),
 ])
-def test_groups_are_one_argument(groups: list[str], args: list[str]):
+def test_groups_are_one_argument(groups: Sequence[str], args: list[str]):
     assert SimpleGitCommand().git_opts_override(list_cmds=groups).build_main_cmd_args() == args
 
 
 @pytest.mark.parametrize("groups", [[], None, UNSET])
-def test_no_groups_leave_the_option_out(groups: list[str] | None | Unset):
+def test_no_groups_leave_the_option_out(groups: Sequence[str] | None | Unset):
     assert SimpleGitCommand().git_opts_override(list_cmds=groups).build_main_cmd_args() == []
 
 
