@@ -301,8 +301,8 @@ class GitCommand(Git, ABC):
 
     def _main_cmd_list_cmds_args(self) -> list[str]:
         val = self._main_cmd_opts.get("list_cmds")
-        if not_none_not_unset(val):
-            return [item for cmd in val for item in ["--list-cmds", cmd]]
+        if not_none_not_unset(val) and val:
+            return [f"--list-cmds={','.join(val)}"]
         return []
 
     def _main_cmd_attr_source_args(self) -> list[str]:
