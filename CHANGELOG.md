@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Date format: YYYY-MM-DD
 
+## [Unreleased]
+
+### Changed
+
+- The pytest fixtures `repo_root`, `repo_remote` and `repo_local` now return
+  `pathlib.Path` objects. Replace `path.write("text")` with `path.write_text("text")`
+  and `path.join("file")` with `path / "file"`.
+
 ## [0.0.1.dev2] - 2026-11-24
 
 ### Fixed
