@@ -128,7 +128,6 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
             full name of such a ref, like ``refs/tags/-x``.
         :param ls_tree_opts: Keyword arguments mapping to supported options for ``git ls-tree``.
         :return: ``ls-tree`` output.
-        :raises GitExitingException: when an argument is invalid, such as a ``tree_ish`` that starts with ``-``.
         """
         ...
 
