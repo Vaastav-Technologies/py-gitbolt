@@ -23,6 +23,9 @@ class GitOpts(TypedDict, total=False):
     These options are applied before any git subcommand (like ``log``, ``commit``, etc.).
 
     For example, in ``git --no-pager log -1 master`` git command, ``--no-pager`` is the main command option.
+
+    A ``bool`` option is a flag: ``True`` passes it to git and ``False`` leaves it out, also when that overrides an
+    earlier ``True``.
     """
 
     C: Sequence[Path] | Unset | None
@@ -293,6 +296,9 @@ class GitNetworkEnvVars(TypedDict, total=False):
     GIT_HTTP_PROXY: str | Unset
     GIT_HTTPS_PROXY: str | Unset
     GIT_NO_REPLACE_OBJECTS: Literal[1] | bool | Unset
+    """
+    Git takes this as on whenever it is set, whatever its value. So ``False`` leaves it out.
+    """
 
 
 GIT_TRACE_TYPE = Literal[0] | bool | Literal[1, 2] | Path | Literal[3, 4, 5, 6, 7, 8, 9]
