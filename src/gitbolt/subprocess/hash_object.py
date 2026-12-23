@@ -218,6 +218,8 @@ class IndividuallyOverridableHOCAB(HashObjectCLIArgsBuilder):
         """
         Return file path operands.
 
+        An override returns only the paths: ``build()`` adds the ``--`` before them.
+
         >>> IndividuallyOverridableHOCAB().file_path_args(Path("a.txt"), Path("b.txt"))
         ['a.txt', 'b.txt']
         >>> IndividuallyOverridableHOCAB().file_path_args(None)

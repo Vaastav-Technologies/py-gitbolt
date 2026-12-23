@@ -64,80 +64,80 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         * Basic case: only tree-ish::
 
         >>> builder.build("HEAD")
-        ['ls-tree', 'HEAD']
+        ['ls-tree', '--', 'HEAD']
 
         * With single boolean option::
 
         >>> builder.build("HEAD", r=True)
-        ['ls-tree', '-r', 'HEAD']
+        ['ls-tree', '-r', '--', 'HEAD']
 
         * With multiple boolean flags::
 
         >>> builder.build("HEAD", r=True, t=True, d=True)
-        ['ls-tree', '-d', '-r', '-t', 'HEAD']
+        ['ls-tree', '-d', '-r', '-t', '--', 'HEAD']
 
         * Long listing format::
 
         >>> builder.build("HEAD", long=True)
-        ['ls-tree', '-l', 'HEAD']
+        ['ls-tree', '-l', '--', 'HEAD']
 
         * All common flags::
 
         >>> builder.build("HEAD", r=True, t=True, long=True, z=True,
         ...               name_only=True, full_name=True, full_tree=True)
-        ['ls-tree', '-r', '-t', '-l', '-z', '--name-only', '--full-name', '--full-tree', 'HEAD']
+        ['ls-tree', '-r', '-t', '-l', '-z', '--name-only', '--full-name', '--full-tree', '--', 'HEAD']
 
         * With --name-status::
 
         >>> builder.build("HEAD", name_status=True)
-        ['ls-tree', '--name-status', 'HEAD']
+        ['ls-tree', '--name-status', '--', 'HEAD']
 
         * With --object-only::
 
         >>> builder.build("HEAD", object_only=True)
-        ['ls-tree', '--object-only', 'HEAD']
+        ['ls-tree', '--object-only', '--', 'HEAD']
 
         * With --abbrev (edge cases)::
 
         >>> builder.build("HEAD", abbrev=0)
-        ['ls-tree', '--abbrev=0', 'HEAD']
+        ['ls-tree', '--abbrev=0', '--', 'HEAD']
         >>> builder.build("HEAD", abbrev=40)
-        ['ls-tree', '--abbrev=40', 'HEAD']
+        ['ls-tree', '--abbrev=40', '--', 'HEAD']
         >>> builder.build("HEAD", abbrev=7)
-        ['ls-tree', '--abbrev=7', 'HEAD']
+        ['ls-tree', '--abbrev=7', '--', 'HEAD']
 
         * With --format::
 
         >>> builder.build("HEAD", format_="%(objectname)")
-        ['ls-tree', '--format', '%(objectname)', 'HEAD']
+        ['ls-tree', '--format', '%(objectname)', '--', 'HEAD']
 
         >>> builder.build("HEAD", format_="")
-        ['ls-tree', '--format', '', 'HEAD']
+        ['ls-tree', '--format', '', '--', 'HEAD']
 
         >>> builder.build("HEAD", format_="''")
-        ['ls-tree', '--format', "''", 'HEAD']
+        ['ls-tree', '--format', "''", '--', 'HEAD']
 
         >>> builder.build("HEAD", format_='""')
-        ['ls-tree', '--format', '""', 'HEAD']
+        ['ls-tree', '--format', '""', '--', 'HEAD']
 
         >>> builder.build("HEAD", format_="%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)")
-        ['ls-tree', '--format', '%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)', 'HEAD']
+        ['ls-tree', '--format', '%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)', '--', 'HEAD']
 
         >>> builder.build("HEAD", format_="'%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)'")
-        ['ls-tree', '--format', "'%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)'", 'HEAD']
+        ['ls-tree', '--format', "'%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)'", '--', 'HEAD']
 
         >>> builder.build("HEAD", format_='"%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)"')
-        ['ls-tree', '--format', '"%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)"', 'HEAD']
+        ['ls-tree', '--format', '"%(objectmode) %(objecttype) %(objectname) %(objectsize:padded)%x09%(path)"', '--', 'HEAD']
 
         * With paths::
 
         >>> builder.build("HEAD", path=["src", "README.md"])
-        ['ls-tree', 'HEAD', '--', 'src', 'README.md']
+        ['ls-tree', '--', 'HEAD', 'src', 'README.md']
 
         * With flags and paths::
 
         >>> builder.build("HEAD", r=True, path=["src/module.py"])
-        ['ls-tree', '-r', 'HEAD', '--', 'src/module.py']
+        ['ls-tree', '-r', '--', 'HEAD', 'src/module.py']
 
         * All supported options::
 
@@ -157,7 +157,7 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         ...     format_="%(objectname) %(path)",
         ...     path=["dir1", "dir2/file.txt"]
         ... )
-        ['ls-tree', '-d', '-r', '-t', '-l', '-z', '--name-only', '--object-only', '--full-name', '--full-tree', '--abbrev=10', '--format', '%(objectname) %(path)', 'HEAD', '--', 'dir1', 'dir2/file.txt']
+        ['ls-tree', '-d', '-r', '-t', '-l', '-z', '--name-only', '--object-only', '--full-name', '--full-tree', '--abbrev=10', '--format', '%(objectname) %(path)', '--', 'HEAD', 'dir1', 'dir2/file.txt']
 
         * Empty or falsy values, mostly will fail at validation::
 
@@ -165,7 +165,7 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         ...             abbrev=None, # type: ignore[arg-type] # expected int provided None
         ...             path=[],
         ...             format_=None) # type: ignore[arg-type] # expected str provided None
-        ['ls-tree', 'HEAD']
+        ['ls-tree', '--', 'HEAD']
         """
         sub_cmd_args = [LS_TREE_CMD]
 
@@ -183,9 +183,14 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         sub_cmd_args.extend(self.abbrev_arg(ls_tree_opts.get("abbrev")))
         sub_cmd_args.extend(self.format_arg(ls_tree_opts.get("format_")))
 
-        sub_cmd_args.extend(self.tree_ish_arg(tree_ish))
+        # A second ``--``, after the tree-ish, would be read as a path.
         sub_cmd_args.extend(
-            end_of_options_args(self.path_args(ls_tree_opts.get("path")))
+            end_of_options_args(
+                [
+                    *self.tree_ish_arg(tree_ish),
+                    *self.path_args(ls_tree_opts.get("path")),
+                ]
+            )
         )
 
         return sub_cmd_args
@@ -382,6 +387,8 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         This value is typically a commit SHA, branch name, tag, or other valid tree reference
         and is appended at the end of the formed git subcommand options, just before path(s).
 
+        An override returns only the tree-ish: ``build()`` adds the ``--`` before it.
+
         >>> IndividuallyOverridableLTCAB().tree_ish_arg("HEAD")
         ['HEAD']
         >>> IndividuallyOverridableLTCAB().tree_ish_arg("origin/main")
@@ -398,6 +405,8 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         Return the list of paths (if any) passed to ``git ls-tree``.
 
         If `path` is None or an empty list, this returns an empty list.
+
+        An override returns only the paths: ``build()`` adds the ``--`` that ends the options.
 
         >>> IndividuallyOverridableLTCAB().path_args(["src", "README.md"])
         ['src', 'README.md']

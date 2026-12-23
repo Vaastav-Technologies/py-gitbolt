@@ -2,15 +2,14 @@
 # coding=utf-8
 
 """
-Tests for paths that start with ``-``: git must read them as paths, not as options.
+Tests for paths and tree-ishes that start with ``-``: git must not read them as options.
 """
 
 from pathlib import Path
 
 import pytest
-from vt.utils.errors.error_specs import ERR_INVALID_USAGE
 
-from gitbolt.exceptions import GitExitingException
+from gitbolt.subprocess.exceptions import GitCmdException
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
 
 
@@ -45,17 +44,20 @@ class TestLsTree:
         tree = git.subcmd_unchecked().run(["write-tree"], text=True).stdout.strip()
         assert git.ls_tree_subcmd().ls_tree(tree, path=["-A"], name_only=True) == "-A"
 
-    @pytest.mark.parametrize("tree_ish", ["-r", "--help", "-"])
-    def test_refuses_a_tree_ish_that_starts_with_a_dash(self, git: SimpleGitCommand, tree_ish: str):
-        with pytest.raises(GitExitingException) as e:
-            git.ls_tree_subcmd().ls_tree(tree_ish)
-        assert str(e.value) == "ValueError: 'tree_ish' must not start with '-'"
-        assert e.value.exit_code == ERR_INVALID_USAGE
-
-    def test_takes_the_full_name_of_a_ref_that_starts_with_a_dash(self, git: SimpleGitCommand):
+    @pytest.mark.parametrize("tree_ish", ["-r", "refs/tags/-r"])
+    @pytest.mark.parametrize("path", ["-A", "--stdin", "other"])
+    def test_takes_a_tree_ish_that_starts_with_a_dash(self, git: SimpleGitCommand, tree_ish: str, path: str):
+        git.add_subcmd().add(".")
         tree = git.subcmd_unchecked().run(["write-tree"], text=True).stdout.strip()
-        git.subcmd_unchecked().run(["update-ref", "refs/tags/-x", tree])
-        assert git.ls_tree_subcmd().ls_tree("refs/tags/-x") == ""
+        git.subcmd_unchecked().run(["update-ref", "refs/tags/-r", tree])
+        ls_tree = git.ls_tree_subcmd()
+        assert ls_tree.ls_tree(tree_ish) == ls_tree.ls_tree(tree)
+        assert ls_tree.ls_tree(tree_ish, path=[path], name_only=True) == path
+
+    @pytest.mark.parametrize("tree_ish", ["-r", "--help", "-", "--"])
+    def test_reads_an_unknown_one_as_a_name(self, git: SimpleGitCommand, tree_ish: str):
+        with pytest.raises(GitCmdException, match=f"Not a valid object name {tree_ish}"):
+            git.ls_tree_subcmd().ls_tree(tree_ish)
 
 
 class TestHashObject:

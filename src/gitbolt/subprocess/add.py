@@ -462,6 +462,10 @@ class IndividuallyOverridableACAB(AddCLIArgsBuilder):
 
     def pathspec_arg(self, *pathspecs: str | None) -> list[str]:
         """
+        Return the pathspecs that are given.
+
+        An override returns only the pathspecs: ``build()`` adds the ``--`` before them.
+
         Examples::
 
         >>> IndividuallyOverridableACAB().pathspec_arg()
