@@ -290,7 +290,8 @@ class GitNetworkEnvVars(TypedDict, total=False):
     The proxy env vars are named in upper case here, like the others, but git gets them in lower case: that works on every
     system, while git ignores ``HTTP_PROXY`` on systems other than Windows. Only the names set by ``git_envs_override()``
     are changed so. A plain environment, given to a ``Git`` or to a single run, goes to git as it is. If it sets one of
-    them in upper case too, git gets both and uses the lower-case one, which is the override.
+    them in upper case too, git uses the lower-case one, which is the override. On Windows, where env var names ignore
+    case, git uses the plain one instead if it is given to a single run or is set to take priority over the overrides.
 
     The ``http.proxy`` config wins over the first three, and ``NO_PROXY`` applies to it too.
     """
@@ -307,7 +308,8 @@ class GitNetworkEnvVars(TypedDict, total=False):
     """
     ALL_PROXY: str | Unset
     """
-    Proxy for remotes that the other two don't cover. Git gets it as ``all_proxy``.
+    Proxy for HTTP(S) remotes that the other two don't cover. It doesn't apply to ``ssh://`` and ``git://`` remotes. Git
+    gets it as ``all_proxy``.
     """
     NO_PROXY: str | Unset
     """
