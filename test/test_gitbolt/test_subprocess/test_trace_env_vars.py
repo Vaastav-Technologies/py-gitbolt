@@ -19,7 +19,7 @@ class TestEachLogEnvVar:
         assert name in GitEnvVars.__annotations__
 
     def test_is_kept_by_a_later_override(self, name: str):
-        git = SimpleGitCommand().git_envs_override(**{name: "1"})  # type: ignore[misc] - names are data here
+        git = SimpleGitCommand().git_envs_override(**{name: "1"})  # type: ignore[arg-type]  # names are data here
         assert git.git_envs_override(GIT_ADVICE=False).build_git_envs() == {name: "1", "GIT_ADVICE": "False"}
 
 

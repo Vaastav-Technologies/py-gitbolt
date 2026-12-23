@@ -292,7 +292,7 @@ Takes values as declared in https://git-scm.com/docs/git#Documentation/git.txt-c
 
 class GitTraceEnvVars(TypedDict, total=False):
     """
-    Env vars mirroring: https://git-scm.com/docs/git#_git_trace
+    Env vars mirroring: https://git-scm.com/docs/git#_other
 
     ``GitLogEnvVars`` adds the rest of the trace env vars to these.
     """
@@ -333,8 +333,9 @@ class GitLogEnvVars(GitTraceEnvVars, total=False):
 
     All variables support:
     - `False` or `0`: disabled
-    - `True` or 1–9: write trace to stderr
-    - `Path`: write trace to file
+    - `True`, `1` or `2`: write trace to stderr
+    - 3 to 9: write trace to that file descriptor, which git must have inherited as open
+    - `Path`: append trace to the file. It must be absolute, as git refuses a relative one
     """
 
     GIT_TRACE_PACK_ACCESS: GIT_TRACE_TYPE | Unset
