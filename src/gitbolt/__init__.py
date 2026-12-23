@@ -85,7 +85,7 @@ def get_git_command(
         separate runner in subprocess.
     """
     runner = _SimpleGitCR(git_prog)
-    if opts is None:
+    if opts is None and envs is None:
         return _SimpleGitCommand(git_root_dir, runner)
     else:
         return _CLISimpleGitCommand(
