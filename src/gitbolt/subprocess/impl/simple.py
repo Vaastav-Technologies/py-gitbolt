@@ -428,7 +428,7 @@ class SimpleGitCommand(GitCommand, RootDirOp):
     ):
         """
         :param git_root_dir: Path to the git repo root directory. ``None`` uses the working directory at the time of this
-            call. Changing the working directory later does not change it.
+            call, even if it changes later. A relative path is resolved each time git runs.
         """
         super().__init__(runner)
         self.git_root_dir = Path.cwd() if git_root_dir is None else git_root_dir
