@@ -371,6 +371,27 @@ Transformers for formatting/parsing can be added later.
 
 ---
 
+## 🧪 Pytest Fixtures
+
+Installing `gitbolt` automatically registers the `gitbolt_fixtures` pytest plugin (`gitbolt.pytest_plugin`) via the `pytest11` entry point in `pyproject.toml`. It adds three fixtures to every pytest run:
+
+- **`repo_root`**: returns pytest's `tmpdir` temporary directory for the test.
+- **`repo_remote`**: initializes a bare repository in `repo_root / "remote"` (`git init --bare remote`) and returns its path.
+- **`repo_local`**: depends on `repo_root` and `repo_remote`, clones `remote` into `repo_root / "local"` (`git clone remote local`), and returns its path.
+
+### Overriding or disabling the fixtures
+
+- A fixture with the same name defined in your `conftest.py` or test module takes precedence over `gitbolt`'s fixture.
+- If you override `repo_root`, `gitbolt`'s `repo_remote` and `repo_local` fixtures will use your `repo_root` value and fail if it is not a directory path.
+- A fixture with the same name from another plugin loaded with `-p` may be shadowed by `gitbolt_fixtures`.
+- To disable the plugin entirely, run pytest with:
+
+```bash
+pytest -p no:gitbolt_fixtures
+```
+
+---
+
 ## 📄 More Information
 
 - 📜 [License (Apache-2.0)](./LICENSE)
