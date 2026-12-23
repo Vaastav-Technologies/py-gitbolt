@@ -25,8 +25,10 @@ class LsTreeArgsValidator(Protocol):
         """
         Validate arguments passed to the ls-tree() method.
 
-        :param tree_ish: A tree-ish identifier (commit SHA, branch name, etc.).
+        :param tree_ish: A tree-ish identifier (commit SHA, branch name, etc.). It must not start with ``-``, as git would
+            read it as an option.
         :param ls_tree_opts: Keyword arguments mapping to supported options for ``git ls-tree``.
+        :raises GitExitingException: when an argument has the wrong type, or a value that git doesn't take.
         """
         ...
 

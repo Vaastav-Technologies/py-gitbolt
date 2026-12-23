@@ -123,7 +123,9 @@ class IndividuallyOverridableHOCAB(HashObjectCLIArgsBuilder):
         sub_cmd_args.extend(self.literally_arg(literally))
         sub_cmd_args.extend(self.stdin_arg(stdin))
         sub_cmd_args.extend(self.stdin_paths_arg(stdin_paths))
-        sub_cmd_args.extend(end_of_options_args(self.file_path_args(file_path, *file_paths)))
+        sub_cmd_args.extend(
+            end_of_options_args(self.file_path_args(file_path, *file_paths))
+        )
         return sub_cmd_args
 
     def w_arg(self, w: bool | None) -> list[str]:

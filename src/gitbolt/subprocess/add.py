@@ -174,7 +174,9 @@ class IndividuallyOverridableACAB(AddCLIArgsBuilder):
         # region non GitOpts members
         sub_cmd_args.extend(self.pathspec_file_nul_arg(pathspec_file_nul))
         sub_cmd_args.extend(self.pathspec_from_file_arg(pathspec_from_file))
-        sub_cmd_args.extend(end_of_options_args(self.pathspec_arg(pathspec, *pathspecs)))
+        sub_cmd_args.extend(
+            end_of_options_args(self.pathspec_arg(pathspec, *pathspecs))
+        )
         # endregion
 
         return sub_cmd_args

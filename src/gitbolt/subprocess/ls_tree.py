@@ -184,7 +184,9 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         sub_cmd_args.extend(self.format_arg(ls_tree_opts.get("format_")))
 
         sub_cmd_args.extend(self.tree_ish_arg(tree_ish))
-        sub_cmd_args.extend(end_of_options_args(self.path_args(ls_tree_opts.get("path"))))
+        sub_cmd_args.extend(
+            end_of_options_args(self.path_args(ls_tree_opts.get("path")))
+        )
 
         return sub_cmd_args
 
