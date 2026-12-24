@@ -23,6 +23,9 @@ class GitOpts(TypedDict, total=False):
     These options are applied before any git subcommand (like ``log``, ``commit``, etc.).
 
     For example, in ``git --no-pager log -1 master`` git command, ``--no-pager`` is the main command option.
+
+    A ``bool`` option is a flag: ``True`` passes it to git and ``False`` leaves it out, also when that overrides an
+    earlier ``True``. It doesn't remove a flag that was given to the ``Git`` as plain text.
     """
 
     C: Sequence[Path] | Unset | None
@@ -447,6 +450,10 @@ class GitEnvVars(
 
     All variables are optional and can be set to control specific aspects
     of Git's behavior.
+
+    Git gets each value as given, ``False`` included, and decides what it means. It takes ``GIT_NO_REPLACE_OBJECTS`` as
+    on whenever it is set, so ``False`` turns that on too. ``UNSET`` leaves a variable out, also when it overrides an
+    earlier value.
     """
 
     pass

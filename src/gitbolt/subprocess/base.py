@@ -45,6 +45,7 @@ from gitbolt.subprocess.ls_tree import (
 from gitbolt.subprocess.runner import GitCommandRunner
 from gitbolt.subprocess.constants import PROXY_ENV_VARS
 from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars
+from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
 from gitbolt.subprocess.constants import GIT_CMD, VERSION_CMD, LS_TREE_CMD, ADD_CMD, HASH_OBJECT_CMD, WORKTREE_CMD, WORKTREE_ADD_CMD
@@ -217,16 +218,14 @@ class GitCommand(Git, ABC):
         return []
 
     def _main_cmd_paginate_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("paginate")
-        if not_none_not_unset(val):
-            return ["--paginate"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("paginate"), "--paginate"
+        )
 
     def _main_cmd_no_pager_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_pager")
-        if not_none_not_unset(val):
-            return ["--no-pager"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_pager"), "--no-pager"
+        )
 
     def _main_cmd_git_dir_args(self) -> list[str]:
         val = self._main_cmd_opts.get("git_dir")
@@ -247,58 +246,49 @@ class GitCommand(Git, ABC):
         return []
 
     def _main_cmd_bare_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("bare")
-        if not_none_not_unset(val):
-            return ["--bare"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("bare"), "--bare"
+        )
 
     def _main_cmd_no_replace_objects_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_replace_objects")
-        if not_none_not_unset(val):
-            return ["--no-replace-objects"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_replace_objects"), "--no-replace-objects"
+        )
 
     def _main_cmd_no_lazy_fetch_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_lazy_fetch")
-        if not_none_not_unset(val):
-            return ["--no-lazy-fetch"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_lazy_fetch"), "--no-lazy-fetch"
+        )
 
     def _main_cmd_no_optional_locks_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_optional_locks")
-        if not_none_not_unset(val):
-            return ["--no-optional-locks"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_optional_locks"), "--no-optional-locks"
+        )
 
     def _main_cmd_no_advice_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_advice")
-        if not_none_not_unset(val):
-            return ["--no-advice"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_advice"), "--no-advice"
+        )
 
     def _main_cmd_literal_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("literal_pathspecs")
-        if not_none_not_unset(val):
-            return ["--literal-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("literal_pathspecs"), "--literal-pathspecs"
+        )
 
     def _main_cmd_glob_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("glob_pathspecs")
-        if not_none_not_unset(val):
-            return ["--glob-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("glob_pathspecs"), "--glob-pathspecs"
+        )
 
     def _main_cmd_noglob_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("noglob_pathspecs")
-        if not_none_not_unset(val):
-            return ["--noglob-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("noglob_pathspecs"), "--noglob-pathspecs"
+        )
 
     def _main_cmd_icase_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("icase_pathspecs")
-        if not_none_not_unset(val):
-            return ["--icase-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("icase_pathspecs"), "--icase-pathspecs"
+        )
 
     def _main_cmd_list_cmds_args(self) -> list[str]:
         val = self._main_cmd_opts.get("list_cmds")
