@@ -15,18 +15,18 @@ LOCAL_DIR_NAME = "local"
 
 
 @pytest.fixture
-def repo_root(tmpdir):
+def repo_root(tmp_path: Path) -> Path:
     """
     Create a test repo root to perform tests in.
 
-    :param tmpdir: temporary directory for test.
+    :param tmp_path: temporary directory for test.
     :return: temporary directory
     """
-    return tmpdir
+    return tmp_path
 
 
 @pytest.fixture
-def repo_remote(repo_root) -> Path:
+def repo_remote(repo_root: Path) -> Path:
     subprocess.run(
         ["git", "init", "--bare", REMOTE_DIR_NAME], cwd=repo_root, check=True
     )
@@ -34,7 +34,7 @@ def repo_remote(repo_root) -> Path:
 
 
 @pytest.fixture
-def repo_local(repo_root, repo_remote) -> Path:
+def repo_local(repo_root: Path, repo_remote: Path) -> Path:
     subprocess.run(
         ["git", "clone", REMOTE_DIR_NAME, LOCAL_DIR_NAME], cwd=repo_root, check=True
     )

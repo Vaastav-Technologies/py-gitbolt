@@ -1778,9 +1778,10 @@ def _sha1_object_hash(obj_type: str, data: bytes) -> str:
 
 class TestHashObjectSubcmd:
     def test_one_file(self, repo_local):
-        Path(repo_local, "a-file").write_bytes(b"a-file")
+        target = repo_local / "a-file"
+        target.write_text("a-file")
         git = SimpleGitCommand(repo_local)
-        hashed = git.hash_object_subcmd().hash_object(Path(repo_local, "a-file"))
+        hashed = git.hash_object_subcmd().hash_object(target)
         assert hashed == _sha1_object_hash("blob", b"a-file")
         assert isinstance(hashed, str)
 
