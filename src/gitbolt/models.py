@@ -296,10 +296,6 @@ class GitNetworkEnvVars(TypedDict, total=False):
     GIT_HTTP_PROXY: str | Unset
     GIT_HTTPS_PROXY: str | Unset
     GIT_NO_REPLACE_OBJECTS: Literal[1] | bool | Unset
-    """
-    Git takes this as on whenever it is set, whatever its value. So ``False`` leaves it out.
-    It doesn't remove one that is in a plain environment given to the ``Git``.
-    """
 
 
 GIT_TRACE_TYPE = Literal[0] | bool | Literal[1, 2] | Path | Literal[3, 4, 5, 6, 7, 8, 9]
@@ -412,6 +408,10 @@ class GitEnvVars(
 
     All variables are optional and can be set to control specific aspects
     of Git's behavior.
+
+    Git gets each value as given, ``False`` included, and decides what it means. It takes ``GIT_NO_REPLACE_OBJECTS`` as
+    on whenever it is set, so ``False`` turns that on too. ``UNSET`` leaves a variable out, also when it overrides an
+    earlier value.
     """
 
     pass

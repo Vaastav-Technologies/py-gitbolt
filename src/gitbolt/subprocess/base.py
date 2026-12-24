@@ -50,11 +50,6 @@ from gitbolt.utils import merge_git_opts, merge_git_envs
 from gitbolt.subprocess.constants import GIT_CMD, VERSION_CMD, LS_TREE_CMD, ADD_CMD, HASH_OBJECT_CMD, WORKTREE_CMD, WORKTREE_ADD_CMD
 from gitbolt.subprocess.utils.session import _close_session_popen
 
-_ON_WHEN_SET_ENV_VARS: frozenset[str] = frozenset({"GIT_NO_REPLACE_OBJECTS"})
-"""
-Env vars that git takes as on whenever they are set, whatever their value. So ``False`` must leave them out.
-"""
-
 
 class GitCommand(Git, ABC):
     """
@@ -315,7 +310,6 @@ class GitCommand(Git, ABC):
         from the merged ``GitEnvVars`` object.
 
         Skips values that are ``Unset`` or ``None``-like using ``not_none_not_unset()``.
-        Also skips ``False`` for the env vars that git takes as on whenever they are set, whatever their value.
         Converts ``Path`` and ``datetime`` instances to ``str``.
 
         :return: A cleaned and normalized GitEnvVars dict suitable for use in subprocesses.
@@ -325,7 +319,7 @@ class GitCommand(Git, ABC):
         else:
             env: dict[str, str] = {}
             for key, val in self._env_vars.items():
-                if not_none_not_unset(val) and not (val is False and key in _ON_WHEN_SET_ENV_VARS):
+                if not_none_not_unset(val):
                     env[key] = str(val)
             return env
 
