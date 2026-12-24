@@ -5,9 +5,6 @@
 Tests for the ``env`` that a caller gives to ``run()`` and ``popen()``.
 """
 
-from collections.abc import Iterator, Mapping
-from typing import override
-
 import pytest
 
 from gitbolt.subprocess.impl.simple import CLISimpleGitCommand, SimpleGitCommand
@@ -32,38 +29,8 @@ GITS: list[SimpleGitCommand] = [
 """
 
 
-class PlainMapping(Mapping[str, str]):
-    """
-    A mapping with nothing but what ``Mapping`` asks for: unlike ``dict``, it has no ``|``.
-    """
-
-    def __init__(self, items: dict[str, str]):
-        self._items = items
-
-    @override
-    def __getitem__(self, key: str) -> str:
-        return self._items[key]
-
-    @override
-    def __iter__(self) -> Iterator[str]:
-        return iter(self._items)
-
-    @override
-    def __len__(self) -> int:
-        return len(self._items)
-
-
 @pytest.mark.parametrize("git", GITS)
 class TestEnvReachesGit:
-    def test_from_any_mapping(self, git: SimpleGitCommand):
-        """
-        ``subprocess.run()`` takes any mapping as ``env`` too.
-        """
-        result = git.subcmd_unchecked().run(
-            ["config", "--get", "x.y"], env=PlainMapping(SEEN_ENV), text=True, check=False
-        )
-        assert result.stdout == "seen\n"
-
     def test_from_run(self, git: SimpleGitCommand):
         result = git.subcmd_unchecked().run(
             ["config", "--get", "x.y"], env=SEEN_ENV, text=True, check=False

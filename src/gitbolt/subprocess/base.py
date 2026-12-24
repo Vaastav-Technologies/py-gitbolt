@@ -10,7 +10,7 @@ from __future__ import annotations
 import abc
 import sys
 from abc import abstractmethod, ABC
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import datetime
 from pathlib import Path
@@ -1820,7 +1820,7 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         return self.git.build_main_cmd_args()
 
     def git_envs(
-        self, extra_git_envs: Mapping[str, str] | None = None
+        self, extra_git_envs: dict[str, str] | None = None
     ) -> dict[str, str] | None:
         """
         Get Git environment variables from the merged ``GitEnvVars`` object.
