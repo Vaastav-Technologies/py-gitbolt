@@ -1,6 +1,7 @@
 # gitbolt
 
-Typed Python interfaces for git commands, with a default implementation that runs the `git` CLI as a subprocess.
+Typed Python interfaces for git commands. The default implementation runs the `git` CLI as a subprocess. Once every
+subcommand and function is implemented, a pygit2 implementation follows behind the same interfaces (see Backends).
 
 ## Layout
 
@@ -48,6 +49,21 @@ when in doubt.
 - **Check validity against git's source code**, not only its documentation. For now, git 2.53.0
   (<https://github.com/git/git/tree/v2.53.0>). A command's options and their checks are mostly in
   `builtin/<cmd-name>.c`. Base each signature and overload on what that version accepts and refuses.
+- **New commands return typed models** with named fields, not git's raw text output, so that every backend can
+  produce them. Existing commands that return `str` keep doing so for now.
+
+## Backends
+
+- **The interfaces must not rule out pygit2.** Nothing in the interface modules assumes a process, argv, stdout or
+  `Popen`. Check each new interface for whether pygit2 could implement it.
+- **Behaviour follows git, not the backend.** A pygit2 implementation accepts, refuses and returns exactly what git
+  2.53.0 does. Where libgit2 differs, the implementation makes up the difference.
+- **pygit2 fills its gaps in this order** (a lasting design choice, not a stopgap):
+  1. Build the operation from methods of the same interfaces, supplying any plumbing that is missing (e.g.
+     `worktree repair --relative-paths`). Automated tests check that the result matches git's.
+  2. Otherwise delegate to the subprocess implementation. This includes what only the CLI has, like `exec_path()`,
+     `html_path()`, `man_path()`, `info_path()` and git's version, which stay on `Git` for now.
+- **pygit2 comes last**: no pygit2 code until the subprocess implementation covers every subcommand and function.
 
 ## Code
 
@@ -71,6 +87,9 @@ when in doubt.
 - **An option that the fixtures lack** (like `git init --object-format`) is no reason to leave gitbolt: start from
   `repo_root` and run the subcommand through gitbolt.
 - **Before writing a test file**, read the tests next to it and `src/gitbolt/pytest_plugin.py`, and follow them.
+- **Test every backend, as extensively as possible.** Once a second backend exists, the same tests run against each
+  backend through a backend-parametrized fixture. Each behaviour a backend builds or delegates (see Backends) is
+  checked against git's own result.
 
 ## Git and releases
 
