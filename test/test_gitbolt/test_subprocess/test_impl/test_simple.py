@@ -2387,6 +2387,22 @@ class TestGitSession:
                 with session:
                     assert session.active
 
+            def test_failed_restart_keeps_session_closed(self):
+                session = gitbolt.get_git_command().session(cat_file=["cat-file", "--batch"])
+                with session:
+                    pass
+
+                def fail_start():
+                    raise OSError("cannot start command")
+
+                session.all_supplied_commands["cat_file"] = fail_start
+                with pytest.raises(OSError, match="cannot start command"):
+                    with session:
+                        pytest.fail("session unexpectedly started")
+                assert session.depth == 0
+                assert not session.active
+                assert session.done
+
             def test_not_active_after_ctxmgr(self):
                 git = gitbolt.get_git_command()
                 session = git.session(cat_file=["cat-file", "--batch"])

@@ -526,7 +526,6 @@ class GitSession(HasGitUnderneath[GitCommand], AbstractContextManager):
     @override
     def __enter__(self) -> Self:
         if self.depth == 0:
-            self.__done = False
             processes_started_keys: list[str] = []
             for unstarted_command_key, unstarted_command in self.all_supplied_commands.items():
                 try:
@@ -539,6 +538,7 @@ class GitSession(HasGitUnderneath[GitCommand], AbstractContextManager):
                     raise
                 processes_started_keys.append(unstarted_command_key)
             self._commands = SimpleNamespace(**self.started_commands)
+            self.__done = False
             self.__started = True
             self.__times_reused += 1
         self.__depth += 1
