@@ -17,6 +17,16 @@ def test_unlock_uses_unlock_subcommand():
     assert args == ["worktree", "unlock", "linked tree"]
 
 
+def test_prune_uses_default_expiry_when_unset():
+    args = WorktreeCLIArgsBuilder().build_prune_cli_args(UNSET, UNSET, UNSET)
+    assert args == ["worktree", "prune"]
+
+
+def test_prune_with_expiry_disabled():
+    args = WorktreeCLIArgsBuilder().build_prune_cli_args(UNSET, UNSET, False)
+    assert args == ["worktree", "prune", "--no-expire"]
+
+
 def _add_args(
     commit_ish: str | None,
     *,
