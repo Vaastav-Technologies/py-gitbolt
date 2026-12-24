@@ -15,6 +15,7 @@ from vt.utils.commons.commons.core_py import (
     is_unset,
 )
 
+from gitbolt.subprocess.constants import WORKTREE_UNLOCK_CMD
 from gitbolt.subprocess.constants import WORKTREE_CMD, WORKTREE_LIST_CMD, WORKTREE_ADD_CMD, \
     WORKTREE_MOVE_CMD, WORKTREE_REMOVE_CMD, WORKTREE_LOCK_CMD
 
@@ -135,7 +136,7 @@ class WorktreeCLIArgsBuilder(abc.ABC):
                  *build_non_none_list(self._handle_reason_option(reason))]
 
     def build_unlock_cli_args(self, worktree) -> list[str]:
-        return [WORKTREE_CMD, WORKTREE_LOCK_CMD, str(worktree)]
+        return [WORKTREE_CMD, WORKTREE_UNLOCK_CMD, str(worktree)]
 
     def build_move_cli_args(self, worktree: Path, new_path: Path, *, force: bool | Unset,
                             reforce: bool | Unset, relative_paths: bool | Unset) -> list[str]:

@@ -12,6 +12,11 @@ from vt.utils.commons.commons.core_py import UNSET, Unset
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 
 
+def test_unlock_uses_unlock_subcommand():
+    args = WorktreeCLIArgsBuilder().build_unlock_cli_args(Path("linked tree"))
+    assert args == ["worktree", "unlock", "linked tree"]
+
+
 def _add_args(
     commit_ish: str | None,
     *,
