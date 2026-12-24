@@ -210,6 +210,6 @@ def merge_typed_dicts(
             continue
         if omit_unset_keys and is_unset(val):
             continue
-        merged[k] = val
+        merged[k] = val.copy() if isinstance(val, (dict, list)) else val
 
     return merged

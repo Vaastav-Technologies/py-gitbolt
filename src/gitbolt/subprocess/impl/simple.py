@@ -565,8 +565,8 @@ class CLISimpleGitCommand(SimpleGitCommand):
             worktree_subcmd=worktree_subcmd,
             subcmd_unchecked=subcmd_unchecked,
         )
-        self._main_cmd_cli_opts = opts
-        self._cmd_cli_envs = envs
+        self._main_cmd_cli_opts = opts.copy() if opts is not None else None
+        self._cmd_cli_envs = envs.copy() if envs is not None else None
         self.prefer_cli = prefer_cli
 
     @override
