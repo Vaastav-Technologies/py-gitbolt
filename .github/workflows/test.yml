@@ -30,7 +30,9 @@ jobs:
 
       - name: 🧪 Run Doctests and Coverage
         run: |
-          pytest --cov --cov-branch --cov-report=xml --doctest-modules .
+          # Start coverage before pytest loads gitbolt.pytest_plugin.
+          python -m coverage run --branch -m pytest --doctest-modules .
+          python -m coverage xml
 
       - name: 📈 Upload to Codecov
         uses: codecov/codecov-action@v5
