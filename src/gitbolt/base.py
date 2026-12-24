@@ -492,8 +492,11 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
             :param verbose: `be verbose while pruning
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---verbose>`_.
             :param expire: `prune worktrees older than this expiration time
-                <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---expiretime>`_.
+                <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---expiretime>`_. A ``datetime``
+                without a timezone is in local time.
             :returns: prune output in string format.
+            :raises ValueError: when ``expire`` is a ``datetime`` before 1970, or one without a timezone that is too
+                early or too late for the system to convert from local time.
             """
             ...
 
