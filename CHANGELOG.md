@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Date format: YYYY-MM-DD
 
+## [Unreleased]
+
+### Fixed
+
+- Worktree repair now runs `git worktree repair` instead of `git worktree remove`.
+
 ## [0.0.1.dev2] - 2026-11-24
 
 ### Fixed
