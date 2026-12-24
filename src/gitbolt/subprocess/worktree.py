@@ -19,6 +19,8 @@ from gitbolt.subprocess.constants import WORKTREE_CMD, WORKTREE_LIST_CMD, WORKTR
     WORKTREE_MOVE_CMD, WORKTREE_REMOVE_CMD, WORKTREE_LOCK_CMD
 
 
+# TODO(#125): move build_non_none_list() to vt-commons, next to its UNSET helpers (is_unset(), not_none_not_unset()),
+#  and import it from there. Keep its behaviour and doctests as they are.
 def build_non_none_list(*vals: str | Unset | Iterable[str] | None) -> list[str]:
     """
     Build a list of strings from supplied params ``vals``.
