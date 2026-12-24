@@ -43,6 +43,7 @@ from gitbolt.subprocess.ls_tree import (
     IndividuallyOverridableLTCAB,
 )
 from gitbolt.subprocess.runner import GitCommandRunner
+from gitbolt.subprocess.constants import PROXY_ENV_VARS
 from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
@@ -321,6 +322,7 @@ class GitCommand(Git, ABC):
 
         Skips values that are ``Unset`` or ``None``-like using ``not_none_not_unset()``.
         Converts ``Path`` and ``datetime`` instances to ``str``.
+        Gives the proxy env vars in lower case, as git reads ``http_proxy`` but, on most systems, not ``HTTP_PROXY``.
 
         :return: A cleaned and normalized GitEnvVars dict suitable for use in subprocesses.
         """
@@ -331,7 +333,7 @@ class GitCommand(Git, ABC):
             for key, val in self._env_vars.items():
                 if not_none_not_unset(val):
                     env[key] = str(val)
-            return env
+            return {PROXY_ENV_VARS.get(key, key): val for key, val in env.items()}
 
     @override
     def git_envs_override(self, **overrides: Unpack[GitEnvVars]) -> Self:

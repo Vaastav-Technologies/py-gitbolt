@@ -5,6 +5,7 @@
 constants wrt of git commands using subprocess.
 """
 
+from collections.abc import Mapping
 from typing import Final
 
 GIT_CMD: Final[str] = "git"
@@ -21,3 +22,12 @@ WORKTREE_REPAIR_CMD: Final[str] = "repair"
 WORKTREE_PRUNE_CMD: Final[str] = "prune"
 WORKTREE_LOCK_CMD: Final[str] = "lock"
 WORKTREE_UNLOCK_CMD: Final[str] = "unlock"
+PROXY_ENV_VARS: Final[Mapping[str, str]] = {
+    "HTTP_PROXY": "http_proxy",
+    "HTTPS_PROXY": "https_proxy",
+    "ALL_PROXY": "all_proxy",
+    "NO_PROXY": "no_proxy",
+}
+"""
+The env var that git gets for each proxy name of ``GitEnvVars``. See ``GitNetworkEnvVars`` for the reason.
+"""
