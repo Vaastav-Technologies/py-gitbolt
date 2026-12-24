@@ -27,7 +27,7 @@ def hash_object_stdin_input(
     Bytes piped to ``git hash-object`` for ``--stdin`` or ``--stdin-paths``.
     """
     if stdin_paths is not None:
-        return b"\n".join(str(p).encode() for p in stdin_paths) + b"\n"
+        return b"".join(str(p).encode() + b"\n" for p in stdin_paths)
     return stdin
 
 

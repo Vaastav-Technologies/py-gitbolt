@@ -1850,6 +1850,10 @@ class TestHashObjectSubcmd:
         )
         assert hashed == _sha1_object_hash("blob", b"from-stdin")
 
+    def test_empty_stdin_paths(self, repo_local):
+        git = SimpleGitCommand(repo_local)
+        assert git.hash_object_subcmd().hash_object(stdin_paths=[]) == []
+
     def test_stdin_paths(self, repo_local):
         Path(repo_local, "a-file").write_bytes(b"a-file")
         Path(repo_local, "b-file").write_bytes(b"b-file")
