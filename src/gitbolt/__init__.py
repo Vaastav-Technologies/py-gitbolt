@@ -10,13 +10,17 @@ from pathlib import Path
 # region imports
 # region base related imports
 from gitbolt.base import Git as Git
+from gitbolt.base import CanOverrideGitEnvs as CanOverrideGitEnvs
 from gitbolt.base import CanOverrideGitOpts as CanOverrideGitOpts
 from gitbolt.base import HasGitUnderneath as HasGitUnderneath
 from gitbolt.base import GitSubCommand as GitSubCommand
 from gitbolt.base import LsTree as LsTree
 from gitbolt.base import Version as Version
 from gitbolt.base import Add as Add
-from gitbolt.subprocess.base import GitCommand
+from gitbolt.base import HashObject as HashObject
+from gitbolt.base import WritingHashObject as WritingHashObject
+from gitbolt.base import Worktree as Worktree
+from gitbolt.subprocess.base import GitCommand as GitCommand
 from gitbolt.subprocess.base import GitSession as GitSession
 # endregion
 
