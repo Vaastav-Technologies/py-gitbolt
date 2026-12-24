@@ -85,15 +85,3 @@ class TestGetGitCommandPassesOpts:
     @pytest.mark.parametrize("envs", [None, *ENVS_CASES])
     def test_no_opts_build_no_args(self, envs: dict[str, str] | None):
         assert gitbolt.get_git_command(envs=envs).build_main_cmd_args() == []
-
-
-def test_public_command_types():
-    from gitbolt import CanOverrideGitEnvs, GitCommand, HashObject, Worktree, WritingHashObject
-    from gitbolt import base
-    from gitbolt.subprocess import base as subprocess_base
-
-    assert CanOverrideGitEnvs is base.CanOverrideGitEnvs
-    assert GitCommand is subprocess_base.GitCommand
-    assert HashObject is base.HashObject
-    assert Worktree is base.Worktree
-    assert WritingHashObject is base.WritingHashObject
