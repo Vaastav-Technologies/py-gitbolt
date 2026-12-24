@@ -16,7 +16,7 @@ from vt.utils.commons.commons.core_py import (
 )
 
 from gitbolt.subprocess.constants import WORKTREE_CMD, WORKTREE_LIST_CMD, WORKTREE_ADD_CMD, \
-    WORKTREE_MOVE_CMD, WORKTREE_REMOVE_CMD, WORKTREE_LOCK_CMD
+    WORKTREE_MOVE_CMD, WORKTREE_REMOVE_CMD, WORKTREE_LOCK_CMD, WORKTREE_PRUNE_CMD
 
 
 # TODO(#125): move build_non_none_list() to vt-commons, next to its UNSET helpers (is_unset(), not_none_not_unset()),
@@ -150,7 +150,7 @@ class WorktreeCLIArgsBuilder(abc.ABC):
 
     def build_prune_cli_args(self, dry_run: bool | Unset, verbose: bool | Unset,
                              expire: Literal[False] | int | datetime | Unset) -> list[str]:
-        return [WORKTREE_CMD, WORKTREE_MOVE_CMD,
+        return [WORKTREE_CMD, WORKTREE_PRUNE_CMD,
                 *build_non_none_list(
                     self._handle_dry_run(dry_run),
                     self._handle_verbose_option(verbose),
@@ -223,7 +223,9 @@ class WorktreeCLIArgsBuilder(abc.ABC):
     def _handle_dry_run(self, dry_run: bool | Unset) -> str | Unset:
         return handle_bool_opt(dry_run, "dry-run")
 
-    def _handle_expire_option(self, expire: Literal[False] | int | datetime | Unset) -> list[str]:
+    def _handle_expire_option(self, expire: Literal[False] | int | datetime | Unset) -> list[str] | Unset:
+        if is_unset(expire):
+            return UNSET
         expire_str = "expire"
         if expire is False:
             return [f"--no-{expire_str}"]
