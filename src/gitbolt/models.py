@@ -315,7 +315,25 @@ class GitNetworkEnvVars(TypedDict, total=False):
     """
     Comma-separated hosts to reach without a proxy. Git gets it as ``no_proxy``.
     """
+
+
+class GitMainOptEnvVars(TypedDict, total=False):
+    """
+    Env vars that do what a main ``git`` option does.
+
+    Env vars mirroring: https://git-scm.com/docs/git#_other
+
+    Each one has the effect of the main option named in its docstring, which ``GitOpts`` holds. ``GIT_DIR`` and
+    ``GIT_WORK_TREE`` mirror main options too, but stay in ``GitRepoEnvVars``, as git documents them with the
+    repository.
+    """
+
     GIT_NO_REPLACE_OBJECTS: Literal[1] | bool | Unset
+    """
+    Ignore replacement refs when looking up objects, as ``--no-replace-objects`` (``GitOpts.no_replace_objects``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNOREPLACEOBJECTScode>`_.
+    """
 
 
 GIT_TRACE_TYPE = Literal[0] | bool | Literal[1, 2] | Path | Literal[3, 4, 5, 6, 7, 8, 9]
@@ -410,6 +428,7 @@ class GitEnvVars(
     GitConfigEnvVars,
     GitRepoEnvVars,
     GitNetworkEnvVars,
+    GitMainOptEnvVars,
     GitSysEnvVars,
     GitGPGEnvVars,
 ):
