@@ -11,7 +11,7 @@ from typing import Literal, Iterable
 
 from vt.utils.commons.commons.core_py import (
     Unset,
-    UNSET,  # noqa: F401 - not used by the code, but the module doctests use it
+    UNSET,
     is_unset,
 )
 
@@ -215,7 +215,7 @@ class WorktreeCLIArgsBuilder(abc.ABC):
         return handle_bool_opt(force, "force")
 
     def _handle_reforce_option(self, reforce: bool | Unset) -> str | Unset:
-        return self._handle_force_option(reforce)
+        return UNSET if reforce is False else self._handle_force_option(reforce)
 
     def _handle_relative_paths_option(self, relative_paths: bool | Unset) -> str | Unset:
         return handle_bool_opt(relative_paths, "relative-paths")

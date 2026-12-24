@@ -86,3 +86,14 @@ def test_repair_builds_repair_command(paths):
         *map(Path, paths), relative_paths=UNSET
     )
     assert args == ["worktree", "repair", *paths]
+
+
+@pytest.mark.parametrize(
+    "reforce, flags",
+    [(False, ["--force"]), (UNSET, ["--force"]), (True, ["--force", "--force"])],
+)
+def test_remove_preserves_force(reforce, flags):
+    args = WorktreeCLIArgsBuilder().build_remove_cli_args(
+        Path("wt"), force=True, reforce=reforce
+    )
+    assert args == ["worktree", "remove", "wt", *flags]
