@@ -28,26 +28,26 @@ from gitbolt.subprocess.impl.simple import (
 from gitbolt.subprocess.utils.session import cat_file_data, cat_file_tree_data, cat_file_commit_content
 
 
-def test_command_keeps_original_options():
-    config = {"user.name": "Alice"}
-    paths = [Path("repo")]
-    git = SimpleGitCommand().git_opts_override(c=config, C=paths)
-    expected = git.build_main_cmd_args().copy()
+class TestCommandKeepsOriginalInputs:
+    def test_options_override(self):
+        config = {"user.name": "Alice"}
+        paths = [Path("repo")]
+        git = SimpleGitCommand().git_opts_override(c=config, C=paths)
+        expected = git.build_main_cmd_args().copy()
 
-    config["user.name"] = "Bob"
-    paths.clear()
-    assert git.build_main_cmd_args() == expected
+        config["user.name"] = "Bob"
+        paths.clear()
+        assert git.build_main_cmd_args() == expected
 
+    def test_cli_constructor(self):
+        opts = ["--no-pager"]
+        envs = {"GIT_EDITOR": "vim"}
+        git = CLISimpleGitCommand(opts=opts, envs=envs)
 
-def test_command_keeps_original_cli_inputs():
-    opts = ["--no-pager"]
-    envs = {"GIT_EDITOR": "vim"}
-    git = CLISimpleGitCommand(opts=opts, envs=envs)
-
-    opts.clear()
-    envs.clear()
-    assert git.build_main_cmd_args() == ["--no-pager"]
-    assert git.build_git_envs() == {"GIT_EDITOR": "vim"}
+        opts.clear()
+        envs.clear()
+        assert git.build_main_cmd_args() == ["--no-pager"]
+        assert git.build_git_envs() == {"GIT_EDITOR": "vim"}
 
 
 def test_exec_path():
