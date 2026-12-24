@@ -75,6 +75,8 @@ def cat_file_data(cat_file_popen: subprocess.Popen[bytes], blob_hash: bytes) -> 
     :param blob_hash: hash to be read from cat-file.
     :return: (hash, type, size, content) of the read stream.
     """
+    if b"\n" in blob_hash:
+        raise ValueError("A cat-file object name cannot contain a line feed")
     write_obj = blob_hash + b"\n"
     cat_file_popen_stdin: IO[bytes] = cast(IO[bytes], cat_file_popen.stdin)  # stdin is assumed to be piped
     cat_file_popen_stdout: IO[bytes] = cast(IO[bytes], cat_file_popen.stdout)  # stdout is assumed to be piped
