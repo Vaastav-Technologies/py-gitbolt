@@ -268,7 +268,6 @@ class GitConfigEnvVars(TypedDict, total=False):
 
     GIT_CONFIG_NOSYSTEM: Literal[1] | bool | Unset
     GIT_CONFIG_GLOBAL: Path | Unset
-    GIT_ADVICE: Literal[0] | bool | Unset
 
 
 class GitRepoEnvVars(TypedDict, total=False):
@@ -299,6 +298,13 @@ class GitMainOptEnvVars(TypedDict, total=False):
     Ignore replacement refs when looking up objects, as ``--no-replace-objects`` (``GitOpts.no_replace_objects``) does.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNOREPLACEOBJECTScode>`_.
+    """
+
+    GIT_ADVICE: Literal[0] | bool | Unset
+    """
+    ``0`` or ``False`` switches all advice messages off, as ``--no-advice`` (``GitOpts.no_advice``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITADVICEcode>`_.
     """
 
 
