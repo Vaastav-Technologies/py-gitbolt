@@ -2020,6 +2020,52 @@ class TestHashObjectSubcmd:
         ).stdout.strip()
         assert obj_type == "blob"
 
+    class TestDirectory:
+        """
+        ``hash_object_subcmd()`` works in the current directory, and ``writing_hash_object_subcmd()`` in the directory of
+        its ``Git`` (#37).
+        """
+
+        @pytest.fixture
+        def git(self, repo_root, tmp_path_factory, monkeypatch):
+            """
+            A ``Git`` of a SHA-256 repository, while the current directory is outside any repository.
+            """
+            current = tmp_path_factory.mktemp("current")
+            (current / "a-file").write_bytes(b"current")
+            (repo_root / "a-file").write_bytes(b"root")
+            monkeypatch.chdir(current)
+            git = SimpleGitCommand(repo_root)
+            git.subcmd_unchecked().run(["init", "--object-format=sha256"])
+            return git
+
+        def test_hashing_uses_the_current_directory(self, git):
+            hash_object = git.hash_object_subcmd()
+            expected = _sha1_object_hash("blob", b"current")
+            assert hash_object.hash_object(stdin=b"current") == expected
+            assert hash_object.hash_object(Path("a-file")) == expected
+            assert hash_object.hash_object(stdin_paths=[Path("a-file")]) == [expected]
+
+        def test_writing_command_uses_the_directory_of_the_git(self, git):
+            hash_object = git.writing_hash_object_subcmd()
+            expected = hashlib.sha256(b"blob 4\0root").hexdigest()
+            assert hash_object.hash_object(stdin=b"root") == expected
+            assert hash_object.hash_object(Path("a-file")) == expected
+            assert hash_object.hash_object(stdin_paths=[Path("a-file")]) == [expected]
+
+        def test_writing_command_in_a_subdirectory(self, git):
+            """
+            As in git, a ``file_path`` is relative to the subdirectory, and ``stdin_paths`` to the top.
+            """
+            sub = git.root_dir / "sub"
+            sub.mkdir()
+            (sub / "a-file").write_bytes(b"sub!")
+            hash_object = SimpleGitCommand(sub).writing_hash_object_subcmd()
+            assert hash_object.hash_object(Path("a-file")) == hashlib.sha256(b"blob 4\0sub!").hexdigest()
+            assert hash_object.hash_object(stdin_paths=[Path("a-file")]) == [
+                hashlib.sha256(b"blob 4\0root").hexdigest()
+            ]
+
     def test_hashing_outside_git_repository(self, tmp_path):
         Path(tmp_path, "a-file").write_bytes(b"a-file")
         git = SimpleGitCommand(tmp_path)
