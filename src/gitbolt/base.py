@@ -806,6 +806,7 @@ class HashObject(GitSubCommand, RootDirOp, Protocol):
         :param no_filters: Hash files as-is, without converting CRLF or applying filters.
         :param literally: Allow an object type that would otherwise fail fsck.
         :param tmpdir: Directory for the temporary files. Created when omitted.
+            A relative one is in the current directory, not in ``root_dir``.
         :return: Object hashes, one per stdin payload.
         """
         ...
@@ -901,6 +902,7 @@ class WritingHashObject(HashObject, Protocol):
         :param literally: Allow an object type that would otherwise fail fsck.
         :param w: Write the resulting objects into the object database.
         :param tmpdir: Directory for the temporary files. Created when omitted.
+            A relative one is in the current directory, not in ``root_dir``.
         :return: Object hashes, one per stdin payload.
         """
         ...
