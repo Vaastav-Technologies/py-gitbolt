@@ -185,7 +185,7 @@ class TestPathMethodsUseTheEnvVars:
 class TestVersionAndPathMethodsUseTheCurrentDirectory:
     """
     The version and the path methods need no directory, so they work in the current directory and not in the directory of
-    the ``Git`` (#144). Only a relative ``C`` shows the difference.
+    the ``Git`` (#144). A relative ``C`` shows the difference.
     """
 
     @pytest.fixture
@@ -208,6 +208,12 @@ class TestVersionAndPathMethodsUseTheCurrentDirectory:
 
     def test_absolute_c(self, git, ask_git):
         assert ask_git(git.git_opts_override(C=[git.root_dir / "in-root"])) == ask_git(git)
+
+    def test_relative_c_after_an_absolute_one(self, git, ask_git):
+        """
+        As in git, a later relative path is looked up in the path before it.
+        """
+        assert ask_git(git.git_opts_override(C=[git.root_dir, Path("in-root")])) == ask_git(git)
 
 
 def test_preserve_main_cmd_opt_order_in_single_override():

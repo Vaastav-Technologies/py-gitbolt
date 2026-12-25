@@ -35,9 +35,10 @@ class GitOpts(TypedDict, total=False):
     Run as if git was started in the specified path(s) instead of the current working directory.
     Can be specified multiple times.
 
-    A relative path is looked up in the directory of the ``Git``. The commands that need no directory look it up in the
-    current directory instead: ``hash_object_subcmd()``, ``version_subcmd()``, ``version()``, ``exec_path()``,
-    ``html_path()``, ``info_path()`` and ``man_path()``. An absolute path works the same for every command.
+    A relative first path is looked up in the directory of the ``Git``, and each later relative path in the path before
+    it. The commands that need no directory look up a relative first path in the current directory instead:
+    ``hash_object_subcmd()``, ``version_subcmd()``, ``version()``, ``exec_path()``, ``html_path()``, ``info_path()`` and
+    ``man_path()``. When the first path is absolute, neither directory matters.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt--Cltpathgt>`_.
     """

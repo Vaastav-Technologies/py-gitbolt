@@ -237,8 +237,7 @@ class Version(GitSubCommand, Protocol):
     Interface for ``git version`` command.
 
     git's version doesn't depend on a directory, so this works in the current directory, not in the directory of the
-    ``Git``. Only relative paths in the ``C`` option of the ``Git`` show the difference: they are looked up in the current
-    directory.
+    ``Git``. For example, a relative path in the ``C`` option of the ``Git`` is looked up in the current directory.
     """
 
     class VersionInfo(Protocol):
@@ -929,8 +928,8 @@ class Git(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
     Class designed analogous to documentation provided on `git documentation <https://git-scm.com/docs/git>`_.
 
     ``version()``, ``exec_path()``, ``html_path()``, ``info_path()`` and ``man_path()`` tell about the installed git. They
-    don't depend on a directory, so they work in the current directory, not in the directory of the ``Git``. Only relative
-    paths in the ``C`` option show the difference: they are looked up in the current directory.
+    don't depend on a directory, so they work in the current directory, not in the directory of the ``Git``. For example,
+    a relative path in the ``C`` option is looked up in the current directory.
     """
 
     def version(self) -> Version.VersionInfo:
