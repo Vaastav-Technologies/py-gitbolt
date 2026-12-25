@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Date format: YYYY-MM-DD
 
+## [Unreleased]
+
+### Fixed
+
+- Commit author and committer timestamps keep the original instant when Git supplies a time zone offset.
+
 ## [0.0.1.dev3] - 2026-12-25
 
 ### Added

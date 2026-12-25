@@ -35,7 +35,7 @@ class GitRawActor:
         >>> assert _ss_actor2.name == b"Suhas Srivastava"
         >>> assert _ss_actor2.email == b"sss@vaastav.tech"
 
-        # failing timezone test >>> assert _ss_actor2.time.timestamp() == 1780211249.0
+        >>> assert _ss_actor2.time.timestamp() == 1780211249.0
 
         :param commit_bytes: author/committer information in bytes form.
         :param email_start_pattern: email spearates name and timestamp. Thus is required as a separator.
@@ -50,11 +50,10 @@ class GitRawActor:
         email_end_index = email_pattern_end_index
         name = commit_bytes[:email_pattern_start_index]
         email = commit_bytes[email_start_index:email_end_index]
-        # TODO: handle timezone correctly
         time_bytes = commit_bytes[email_end_index+len(email_end_pattern):]
         time_main, time_zone = time_bytes.split() if b" " in time_bytes else (time_bytes, b"")
-        date_time_for_iso_str = datetime.datetime.fromtimestamp(int(time_main))
-        date_time = datetime.datetime.fromisoformat(f"{date_time_for_iso_str.date()}T{date_time_for_iso_str.time()}{time_zone.decode()}")
+        tz = datetime.datetime.strptime(time_zone.decode(), "%z").tzinfo if time_zone else None
+        date_time = datetime.datetime.fromtimestamp(int(time_main), tz=tz)
         return GitRawActor(name, email, date_time)
 
 
