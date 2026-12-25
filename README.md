@@ -278,6 +278,8 @@ git = SimpleGitCommand()
 git = git.git_opts_override(no_replace_objects=True, git_dir=Path(), paginate=True)
 ```
 
+Use absolute paths for the `C` option (`git -C`). Most commands look up a relative one in the directory given to `get_git()`, but the version, `exec_path()`, `html_path()`, `info_path()`, `man_path()` and `hash_object_subcmd()` need no directory and look it up in the current directory.
+
 #### 🪢 Chain multiple option overrides fluently
 
 ```python

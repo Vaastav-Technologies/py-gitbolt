@@ -171,6 +171,45 @@ class TestPathMethodsUseTheEnvVars:
         assert SimpleGitCommand().exec_path() == tmp_path
 
 
+@pytest.mark.parametrize(
+    "ask_git",
+    [
+        pytest.param(lambda git: git.version().version(), id="version"),
+        pytest.param(lambda git: git.version_subcmd().version(build_options=True).version(), id="version-build-options"),
+        pytest.param(lambda git: git.exec_path(), id="exec_path"),
+        pytest.param(lambda git: git.html_path(), id="html_path"),
+        pytest.param(lambda git: git.info_path(), id="info_path"),
+        pytest.param(lambda git: git.man_path(), id="man_path"),
+    ],
+)
+class TestVersionAndPathMethodsUseTheCurrentDirectory:
+    """
+    The version and the path methods need no directory, so they work in the current directory and not in the directory of
+    the ``Git`` (#144). Only a relative ``C`` shows the difference.
+    """
+
+    @pytest.fixture
+    def git(self, repo_root, tmp_path_factory, monkeypatch):
+        """
+        A ``Git`` whose directory has the subdirectory ``in-root``, while the current directory has ``in-current``.
+        """
+        current = tmp_path_factory.mktemp("current")
+        (current / "in-current").mkdir()
+        (repo_root / "in-root").mkdir()
+        monkeypatch.chdir(current)
+        return SimpleGitCommand(repo_root)
+
+    def test_relative_c_in_the_current_directory(self, git, ask_git):
+        assert ask_git(git.git_opts_override(C=[Path("in-current")])) == ask_git(git)
+
+    def test_relative_c_in_the_directory_of_the_git_is_refused(self, git, ask_git):
+        with pytest.raises(GitCmdException, match="cannot change to 'in-root'"):
+            ask_git(git.git_opts_override(C=[Path("in-root")]))
+
+    def test_absolute_c(self, git, ask_git):
+        assert ask_git(git.git_opts_override(C=[git.root_dir / "in-root"])) == ask_git(git)
+
+
 def test_preserve_main_cmd_opt_order_in_single_override():
     exec_path = Path("some/path")
     c_paths = [Path("path"), Path("to/repo")]
