@@ -655,15 +655,9 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
         return git.worktree_subcmd()
 
 
-class HashObject(GitSubCommand, RootDirOp, Protocol):
+class HashObject(GitSubCommand, Protocol):
     """
     Interface for ``git hash-object`` subcommand. Can only calculate hashes and does not write objects to git.
-
-    Works in the directory of the ``Git``, its ``root_dir``: relative paths are looked up there. Only relative
-    ``stdin_paths`` are looked up from the top of the working tree when ``root_dir`` is a subdirectory of it, as git does.
-
-    In a repository, the hashes are the ones that the objects have in it, so they follow its object format (e.g.
-    SHA-256) and filters. Outside a repository, they are SHA-1 hashes.
     """
 
     # region hash_object and overloads
@@ -806,7 +800,6 @@ class HashObject(GitSubCommand, RootDirOp, Protocol):
         :param no_filters: Hash files as-is, without converting CRLF or applying filters.
         :param literally: Allow an object type that would otherwise fail fsck.
         :param tmpdir: Directory for the temporary files. Created when omitted.
-            A relative one is in the current directory, not in ``root_dir``.
         :return: Object hashes, one per stdin payload.
         """
         ...
@@ -832,7 +825,7 @@ class HashObject(GitSubCommand, RootDirOp, Protocol):
         ...
 
 
-class WritingHashObject(HashObject, Protocol):
+class WritingHashObject(HashObject, RootDirOp, Protocol):
     """
     Interface for ``git hash-object`` subcommand which can write objects to git.
     """
@@ -902,7 +895,6 @@ class WritingHashObject(HashObject, Protocol):
         :param literally: Allow an object type that would otherwise fail fsck.
         :param w: Write the resulting objects into the object database.
         :param tmpdir: Directory for the temporary files. Created when omitted.
-            A relative one is in the current directory, not in ``root_dir``.
         :return: Object hashes, one per stdin payload.
         """
         ...

@@ -2020,62 +2020,6 @@ class TestHashObjectSubcmd:
         ).stdout.strip()
         assert obj_type == "blob"
 
-    class TestRunsInTheDirectoryOfTheGit:
-        """
-        ``hash_object_subcmd()`` works in the directory of its ``Git``, not in the current directory (#37).
-        """
-
-        @pytest.fixture
-        def sha256_repo(self, repo_root):
-            SimpleGitCommand(repo_root).subcmd_unchecked().run(["init", "--object-format=sha256"])
-            return repo_root
-
-        @pytest.mark.parametrize("git_class", [SimpleGitCommand, CLISimpleGitCommand])
-        def test_hash_has_the_object_format_of_the_repository(self, sha256_repo, git_class):
-            git = git_class(sha256_repo)
-            expected = hashlib.sha256(b"blob 2\0hi").hexdigest()
-            assert git.hash_object_subcmd().hash_object(stdin=b"hi") == expected
-            assert git.writing_hash_object_subcmd().hash_object(stdin=b"hi") == expected
-            assert git.hash_object_subcmd().multi_hash_objects(b"hi") == [expected]
-
-        def test_relative_paths(self, repo_local):
-            (repo_local / "a-file").write_bytes(b"a-file")
-            (repo_local / "b-file").write_bytes(b"b-file")
-            a_hash, b_hash = _sha1_object_hash("blob", b"a-file"), _sha1_object_hash("blob", b"b-file")
-            hash_object = SimpleGitCommand(repo_local).hash_object_subcmd()
-            assert hash_object.hash_object(Path("a-file")) == a_hash
-            assert hash_object.hash_object(Path("a-file"), Path("b-file")) == [a_hash, b_hash]
-            assert hash_object.hash_object(stdin_paths=[Path("b-file"), Path("a-file")]) == [b_hash, a_hash]
-
-        def test_relative_path_outside_a_repository(self, repo_root):
-            (repo_root / "a-file").write_bytes(b"a-file")
-            hashed = SimpleGitCommand(repo_root).hash_object_subcmd().hash_object(Path("a-file"))
-            assert hashed == _sha1_object_hash("blob", b"a-file")
-
-        def test_filters_of_the_repository(self, repo_local):
-            (repo_local / ".gitattributes").write_bytes(b"*.txt ident\n")
-            hashed = SimpleGitCommand(repo_local).hash_object_subcmd().hash_object(
-                stdin=b"$Id: expanded $", path=Path("a.txt")
-            )
-            assert hashed == _sha1_object_hash("blob", b"$Id$")
-
-        def test_relative_paths_in_a_subdirectory(self, repo_local):
-            """
-            As in git, a ``file_path`` is relative to the subdirectory, and ``stdin_paths`` to the top.
-            """
-            (repo_local / "sub").mkdir()
-            (repo_local / "a-file").write_bytes(b"top")
-            (repo_local / "sub" / "a-file").write_bytes(b"sub")
-            hash_object = SimpleGitCommand(repo_local / "sub").hash_object_subcmd()
-            assert hash_object.hash_object(Path("a-file")) == _sha1_object_hash("blob", b"sub")
-            assert hash_object.hash_object(stdin_paths=[Path("a-file")]) == [_sha1_object_hash("blob", b"top")]
-
-        def test_clones_and_overrides_keep_the_directory(self, sha256_repo):
-            git = SimpleGitCommand(sha256_repo).git_opts_override(no_advice=True).clone()
-            assert git.hash_object_subcmd().root_dir == sha256_repo
-            assert git.hash_object_subcmd().clone().root_dir == sha256_repo
-            assert len(git.hash_object_subcmd().hash_object(stdin=b"hi")) == 64
-
     def test_hashing_outside_git_repository(self, tmp_path):
         Path(tmp_path, "a-file").write_bytes(b"a-file")
         git = SimpleGitCommand(tmp_path)
@@ -2211,8 +2155,7 @@ class TestHashObjectSubcmd:
     def test_args_validator_injection(self, tmp_path):
         git = SimpleGitCommand(tmp_path)
         validator = UtilHashObjectArgsValidator()
-        cmd = HashObjectCommandImpl(tmp_path, git, args_validator=validator)
-        assert cmd.clone().root_dir == tmp_path
+        cmd = HashObjectCommandImpl(git, args_validator=validator)
         assert cmd.clone().args_validator() is validator
         writing = WritingHashObjectCommandImpl(tmp_path, git, args_validator=validator)
         assert writing.clone().root_dir == tmp_path
