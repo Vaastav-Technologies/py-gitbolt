@@ -7,16 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Date format: YYYY-MM-DD
 
-## [Unreleased]
+## [0.0.1.dev3] - 2026-12-25
+
+### Added
+
+- `HashObject`, `WritingHashObject`, `Worktree` and `CanOverrideGitEnvs` can be imported from `gitbolt`, and strict
+  type checkers recognise the type that `get_git_command()` returns.
+- The docs say which directory `hash_object_subcmd()` and `writing_hash_object_subcmd()` work in.
 
 ### Changed
 
-- The pytest fixtures `repo_root`, `repo_remote` and `repo_local` now return
-  `pathlib.Path` objects.
+- The pytest fixtures `repo_root`, `repo_remote` and `repo_local` now return `pathlib.Path` objects.
+- The `env` of `run()` and `popen()` is git's whole environment, as in `subprocess.run()`. Pass
+  `env={**os.environ, ...}` to add to the current one. `env` wins over the env vars set on the `Git`.
+
+### Removed
+
+- `GIT_HTTP_PROXY` and `GIT_HTTPS_PROXY`, which had no effect, as git doesn't read them. Use `HTTP_PROXY`,
+  `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` instead. gitbolt passes them to git in lower case.
 
 ### Fixed
 
+- An `exec_path` override no longer makes every command print git's exec path and do nothing.
+- `get_git_command(envs=...)` passes the env vars to git also when no `opts` are given.
+- `run(env=...)` and `popen(env=...)` no longer ignore `env` when no env vars are set on the `Git`.
+- `exec_path()`, `html_path()`, `info_path()` and `man_path()` use the env vars given to the `Git`.
+- `get_git()` and `get_git_command()` without a directory use the current one, not the one in which gitbolt was
+  imported.
+- A main git option set to `False` (like `no_pager=False`) is left out, and undoes an earlier `True`.
+- `git_opts_override(list_cmds=...)` works. It always failed with "unknown option".
+- `GIT_TRACE_CURL`, `GIT_TRACE_SHALLOW`, `GIT_TRACE_PACK_ACCESS` and `GIT_REDACT_COOKIES` pass type checking, and are
+  kept by later overrides.
+- Changing a list or a dict after passing it to gitbolt no longer changes the `Git` made with it.
+- Non-ASCII paths work on Windows systems whose code page isn't UTF-8. Paths that aren't valid UTF-8 are read too.
+- `ls_tree()` keeps the spaces at the start of the first path and at the end of the last one.
+- A custom validator or CLI args builder given to `LsTreeCommandImpl` is used.
+- `hash_object(stdin_paths=[])` returns an empty list instead of failing.
+- `writing_hash_object_subcmd().multi_hash_objects()` accepts a relative `tmpdir`.
 - Worktree repair now runs `git worktree repair` instead of `git worktree remove`.
+- Worktree prune now runs `git worktree prune`, and leaves the expiry to git by default. `expire=False` passes
+  `--no-expire`.
 
 ## [0.0.1.dev2] - 2026-11-24
 
