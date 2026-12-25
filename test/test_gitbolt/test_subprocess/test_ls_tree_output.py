@@ -13,8 +13,8 @@ from gitbolt.subprocess.impl.simple import SimpleGitCommand
 
 
 @pytest.fixture
-def git(repo_local) -> SimpleGitCommand:
-    return SimpleGitCommand(Path(repo_local))
+def git(repo_local: Path) -> SimpleGitCommand:
+    return SimpleGitCommand(repo_local)
 
 
 def _tree(git: SimpleGitCommand, *names: bytes) -> str:
