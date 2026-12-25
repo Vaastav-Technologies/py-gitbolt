@@ -1953,6 +1953,18 @@ class TestHashObjectSubcmd:
             assert (tmp_path / "stdin-0").read_bytes() == b"from-a"
             assert (tmp_path / "stdin-1").read_bytes() == b"from-b"
 
+        def test_relative_tmpdir(self, repo_local, tmp_path, monkeypatch):
+            """
+            A relative ``tmpdir`` is in the current directory, although git runs in the directory of the ``Git``.
+            """
+            (tmp_path / "payloads").mkdir()
+            monkeypatch.chdir(tmp_path)
+            git = SimpleGitCommand(repo_local)
+            for hash_object in (git.hash_object_subcmd(), git.writing_hash_object_subcmd()):
+                assert hash_object.multi_hash_objects(b"from-a", tmpdir=Path("payloads")) == [
+                    _sha1_object_hash("blob", b"from-a")
+                ]
+
         def test_writing(self, repo_local):
             git = SimpleGitCommand(repo_local)
             hashed = git.writing_hash_object_subcmd().multi_hash_objects(
