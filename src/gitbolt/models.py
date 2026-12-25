@@ -196,9 +196,12 @@ class GitOpts(TypedDict, total=False):
 
     list_cmds: Sequence[str] | None | Unset
     """
-    Mirror of ``--list-cmds=<category>``.
+    Mirror of ``--list-cmds=<group>[,<group>...]``.
 
-    Used to list available commands grouped by category.
+    Used to list available commands grouped by category. Git lists them and exits as soon as it reads this
+    option, so it runs no subcommand and ignores the options after it. Options are passed in the order they were first
+    set: set the ones that groups like ``alias`` and ``config`` depend on, such as ``C``, before this one.
+    An empty sequence leaves the option out.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt---list-cmdsltgroupgtltgroupgt82308203>`_.
     """
