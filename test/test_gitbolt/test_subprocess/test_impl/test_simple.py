@@ -6,6 +6,7 @@ Tests for Git command interfaces with default implementation using subprocess ca
 """
 import copy
 import hashlib
+import os
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -141,6 +142,33 @@ class TestExecPathChangesNothing:
         version = git.version().version()
         git.exec_path()
         assert git.version().version() == version
+
+
+class TestPathMethodsUseTheEnvVars:
+    """
+    ``exec_path()``, ``html_path()``, ``info_path()`` and ``man_path()`` run git with the env vars of the ``Git``, as
+    every other command does (#85).
+    """
+
+    @pytest.mark.parametrize("method", ["exec_path", "html_path", "info_path", "man_path"])
+    def test_env_vars_reach_git(self, tmp_path, method):
+        trace = tmp_path / "trace"
+        git = CLISimpleGitCommand(envs={**os.environ, "GIT_TRACE2": str(trace)})
+        getattr(git, method)()
+        assert trace.exists()  # git writes its trace here only if it gets GIT_TRACE2
+
+    def test_exec_path_from_env_var(self, tmp_path):
+        git = CLISimpleGitCommand(envs={**os.environ, "GIT_EXEC_PATH": str(tmp_path)})
+        assert git.exec_path() == tmp_path
+
+    def test_exec_path_option_wins_over_env_var(self, tmp_path):
+        from_option, from_env = tmp_path / "option", tmp_path / "env"
+        git = CLISimpleGitCommand(envs={**os.environ, "GIT_EXEC_PATH": str(from_env)})
+        assert git.git_opts_override(exec_path=from_option).exec_path() == from_option
+
+    def test_current_environment_without_env_vars(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("GIT_EXEC_PATH", str(tmp_path))
+        assert SimpleGitCommand().exec_path() == tmp_path
 
 
 def test_preserve_main_cmd_opt_order_in_single_override():
