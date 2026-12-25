@@ -667,7 +667,7 @@ class GitLsTreeOpts(TypedDict, total=False):
     """
     Mirror of ``-z``.
 
-    Output entries separated with NUL characters instead of newlines.
+    Output entries terminated with NUL characters instead of newlines.
 
     Useful when paths may contain special characters or when scripting.
     """
