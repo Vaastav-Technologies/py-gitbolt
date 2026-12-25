@@ -33,7 +33,7 @@ from gitbolt.subprocess.runner.simple import SimpleGitCR as _SimpleGitCR
 # endregion
 
 
-def get_git(git_root_dir: Path = Path.cwd()) -> Git:
+def get_git(git_root_dir: Path | None = None) -> Git:
     """
     Get operational and programmatic ``Git``.
 
@@ -54,7 +54,7 @@ def get_git(git_root_dir: Path = Path.cwd()) -> Git:
 
 
 def get_git_command(
-    git_root_dir: Path = Path.cwd(),
+    git_root_dir: Path | None = None,
     *,
     git_prog: str | Path = GIT_CMD,
     opts: list[str] | None = None,
