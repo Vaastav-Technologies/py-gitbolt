@@ -1095,7 +1095,7 @@ class HashObjectCommand(HashObject, GitSubcmdCommand, Protocol):
             check=True,
             text=False,
             capture_output=True,
-            cwd=self._hash_object_cwd(),
+            cwd=self.root_dir,
             env=env_vars,
         )
         return hashes_from_hash_object_stdout(
@@ -1130,9 +1130,6 @@ class HashObjectCommand(HashObject, GitSubcmdCommand, Protocol):
             )
 
         return run_in_tmpdir(tmpdir, hash_in)
-
-    def _hash_object_cwd(self) -> Path | None:
-        return None
 
     @override
     @abstractmethod
