@@ -11,7 +11,7 @@ from typing import Literal, Iterable
 
 from vt.utils.commons.commons.core_py import (
     Unset,
-    UNSET,
+    UNSET,  # noqa: F401 - not used by the code, but the module doctests use it
     is_unset,
 )
 
