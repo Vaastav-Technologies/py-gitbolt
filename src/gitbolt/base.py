@@ -658,6 +658,15 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
 class HashObject(GitSubCommand, Protocol):
     """
     Interface for ``git hash-object`` subcommand. Can only calculate hashes and does not write objects to git.
+
+    Hashing needs no repository, so this works in the current directory, not in the directory of the ``Git``:
+
+    * Relative paths are looked up in the current directory.
+    * The object format (e.g. SHA-256) and the filters are those of the repository that the current directory is in.
+      Outside a repository, the hashes are SHA-1 hashes.
+
+    ``WritingHashObject`` works in the directory of the ``Git``. Without ``w=True`` it only calculates hashes too, so use
+    it to get the hash that an object has in the repository of the ``Git``.
     """
 
     # region hash_object and overloads
@@ -828,6 +837,10 @@ class HashObject(GitSubCommand, Protocol):
 class WritingHashObject(HashObject, RootDirOp, Protocol):
     """
     Interface for ``git hash-object`` subcommand which can write objects to git.
+
+    Works in the directory of the ``Git``, its ``root_dir``, also when it writes nothing: relative paths are looked up
+    there, and the hashes follow the object format and the filters of its repository. Only relative ``stdin_paths`` are
+    looked up from the top of the working tree when ``root_dir`` is a subdirectory of it, as git does.
     """
 
     # region hash_object and overloads
@@ -895,6 +908,7 @@ class WritingHashObject(HashObject, RootDirOp, Protocol):
         :param literally: Allow an object type that would otherwise fail fsck.
         :param w: Write the resulting objects into the object database.
         :param tmpdir: Directory for the temporary files. Created when omitted.
+            A relative one is in the current directory, not in ``root_dir``.
         :return: Object hashes, one per stdin payload.
         """
         ...

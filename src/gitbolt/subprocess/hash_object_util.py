@@ -85,8 +85,10 @@ def as_hash_list(hashed: str | list[str]) -> list[str]:
 def run_in_tmpdir(tmpdir: Path | None, action: Callable[[Path], _T]) -> _T:
     """
     Run ``action`` with ``tmpdir``, or with a created temporary directory when omitted.
+
+    ``action`` gets an absolute path, as git may run in another directory than the current one.
     """
     if tmpdir is None:
         with tempfile.TemporaryDirectory() as created:
             return action(Path(created))
-    return action(tmpdir)
+    return action(tmpdir.absolute())
