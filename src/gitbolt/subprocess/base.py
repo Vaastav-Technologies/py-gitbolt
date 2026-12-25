@@ -43,10 +43,12 @@ from gitbolt.subprocess.ls_tree import (
     IndividuallyOverridableLTCAB,
 )
 from gitbolt.subprocess.runner import GitCommandRunner
+from gitbolt.subprocess.constants import PROXY_ENV_VARS
 from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars
+from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
-from gitbolt.subprocess.constants import GIT_CMD, VERSION_CMD, LS_TREE_CMD, ADD_CMD, HASH_OBJECT_CMD, WORKTREE_CMD, WORKTREE_ADD_CMD
+from gitbolt.subprocess.constants import GIT_CMD, GIT_ENCODING, GIT_ENCODING_ERRORS, VERSION_CMD, LS_TREE_CMD, ADD_CMD, HASH_OBJECT_CMD, WORKTREE_CMD, WORKTREE_ADD_CMD
 from gitbolt.subprocess.utils.session import _close_session_popen
 
 
@@ -216,16 +218,14 @@ class GitCommand(Git, ABC):
         return []
 
     def _main_cmd_paginate_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("paginate")
-        if not_none_not_unset(val):
-            return ["--paginate"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("paginate"), "--paginate"
+        )
 
     def _main_cmd_no_pager_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_pager")
-        if not_none_not_unset(val):
-            return ["--no-pager"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_pager"), "--no-pager"
+        )
 
     def _main_cmd_git_dir_args(self) -> list[str]:
         val = self._main_cmd_opts.get("git_dir")
@@ -246,63 +246,54 @@ class GitCommand(Git, ABC):
         return []
 
     def _main_cmd_bare_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("bare")
-        if not_none_not_unset(val):
-            return ["--bare"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("bare"), "--bare"
+        )
 
     def _main_cmd_no_replace_objects_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_replace_objects")
-        if not_none_not_unset(val):
-            return ["--no-replace-objects"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_replace_objects"), "--no-replace-objects"
+        )
 
     def _main_cmd_no_lazy_fetch_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_lazy_fetch")
-        if not_none_not_unset(val):
-            return ["--no-lazy-fetch"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_lazy_fetch"), "--no-lazy-fetch"
+        )
 
     def _main_cmd_no_optional_locks_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_optional_locks")
-        if not_none_not_unset(val):
-            return ["--no-optional-locks"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_optional_locks"), "--no-optional-locks"
+        )
 
     def _main_cmd_no_advice_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("no_advice")
-        if not_none_not_unset(val):
-            return ["--no-advice"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("no_advice"), "--no-advice"
+        )
 
     def _main_cmd_literal_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("literal_pathspecs")
-        if not_none_not_unset(val):
-            return ["--literal-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("literal_pathspecs"), "--literal-pathspecs"
+        )
 
     def _main_cmd_glob_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("glob_pathspecs")
-        if not_none_not_unset(val):
-            return ["--glob-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("glob_pathspecs"), "--glob-pathspecs"
+        )
 
     def _main_cmd_noglob_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("noglob_pathspecs")
-        if not_none_not_unset(val):
-            return ["--noglob-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("noglob_pathspecs"), "--noglob-pathspecs"
+        )
 
     def _main_cmd_icase_pathspecs_args(self) -> list[str]:
-        val = self._main_cmd_opts.get("icase_pathspecs")
-        if not_none_not_unset(val):
-            return ["--icase-pathspecs"]
-        return []
+        return git_main_cmd_simple_flag_args(
+            self._main_cmd_opts.get("icase_pathspecs"), "--icase-pathspecs"
+        )
 
     def _main_cmd_list_cmds_args(self) -> list[str]:
         val = self._main_cmd_opts.get("list_cmds")
-        if not_none_not_unset(val):
-            return [item for cmd in val for item in ["--list-cmds", cmd]]
+        if not_none_not_unset(val) and val:
+            return [f"--list-cmds={','.join(val)}"]
         return []
 
     def _main_cmd_attr_source_args(self) -> list[str]:
@@ -321,6 +312,7 @@ class GitCommand(Git, ABC):
 
         Skips values that are ``Unset`` or ``None``-like using ``not_none_not_unset()``.
         Converts ``Path`` and ``datetime`` instances to ``str``.
+        Gives the proxy env vars in lower case, as git reads ``http_proxy`` but, on most systems, not ``HTTP_PROXY``.
 
         :return: A cleaned and normalized GitEnvVars dict suitable for use in subprocesses.
         """
@@ -331,7 +323,7 @@ class GitCommand(Git, ABC):
             for key, val in self._env_vars.items():
                 if not_none_not_unset(val):
                     env[key] = str(val)
-            return env
+            return {PROXY_ENV_VARS.get(key, key): val for key, val in env.items()}
 
     @override
     def git_envs_override(self, **overrides: Unpack[GitEnvVars]) -> Self:
@@ -370,7 +362,13 @@ class GitCommand(Git, ABC):
         main_opts = self.build_main_cmd_args()
         main_opts.append(path_opt_str)
         _path_str = self.runner.run_git_command(
-            main_opts, [], check=True, text=True, capture_output=True
+            main_opts,
+            [],
+            check=True,
+            text=True,
+            encoding=GIT_ENCODING,
+            errors=GIT_ENCODING_ERRORS,
+            capture_output=True,
         ).stdout.strip()
         return Path(_path_str)
 
@@ -756,12 +754,15 @@ class LsTreeCommand(LsTree, GitSubcmdCommand, Protocol):
             sub_cmd_args,
             check=True,
             text=True,
+            encoding=GIT_ENCODING,
+            errors=GIT_ENCODING_ERRORS,
             capture_output=True,
             cwd=self.root_dir,
             env=env_vars,
         )
 
-        return result.stdout.strip()
+        # Only the final line ending goes: git doesn't quote spaces, so any other whitespace can be part of a path.
+        return result.stdout.removesuffix("\n")
 
     @property
     def cli_args_builder(self) -> LsTreeCLIArgsBuilder:
@@ -870,6 +871,8 @@ class AddCommand(Add, GitSubcmdCommand, Protocol):
             _input=pathspec_stdin,
             check=True,
             text=True,
+            encoding=GIT_ENCODING,
+            errors=GIT_ENCODING_ERRORS,
             capture_output=True,
             cwd=self.root_dir,
             env=env_vars,
@@ -1393,6 +1396,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1420,6 +1425,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1446,6 +1453,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1474,6 +1483,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1501,6 +1512,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1527,6 +1540,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1554,6 +1569,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1589,6 +1606,8 @@ class WorktreeCommand(Worktree, GitSubcmdCommand, abc.ABC):
                 sub_cmd_args,
                 check=True,
                 text=True,
+                encoding=GIT_ENCODING,
+                errors=GIT_ENCODING_ERRORS,
                 capture_output=True,
                 cwd=self.root_dir,
                 env=env_vars,
@@ -1712,7 +1731,10 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         :param subprocess_run_args: additional subprocess positionals.
         :param _input: any stdin to be passed to the subprocess.
         :param text: ``_input`` and returns both are str if this value is ``True``. Else, bytes are considered.
-        :param subprocess_run_kwargs: additional subprocess keyword arguments.
+        :param subprocess_run_kwargs: additional subprocess keyword arguments. As in ``subprocess.run()``, git gets
+            only the env vars in ``env``, here together with those set on the ``Git``, over which ``env`` wins. To add
+            to the current environment, pass ``env={**os.environ, ...}``. When the ``Git`` has env vars of its own, pass
+            ``env={**os.environ, **(subcmd.git_envs() or {}), ...}``, so that the current ones don't replace them.
 
         :return: ``CompletedProcess`` capturing all the required stdout, stderr, return-code etc.
         """
@@ -1769,7 +1791,7 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         :param subcommand_args: the full subcommand argument list.
         :param popen_args: additional subprocess positionals.
         :param text: ``_input`` and returns both are str if this value is ``True``. Else, bytes are considered.
-        :param popen_kwargs: additional subprocess keyword arguments.
+        :param popen_kwargs: additional subprocess keyword arguments. ``env`` works as in ``run()``.
 
         :return: ``Popen`` capturing all the required stdout, stderr etc and streaming stdin.
         """
@@ -1825,11 +1847,31 @@ class UncheckedSubcmd(GitSubcmdCommand, RootDirOp, Protocol):
         Skips values that are ``Unset`` or ``None``-like using ``not_none_not_unset()``.
         Converts ``Path`` and ``datetime`` instances to ``str``.
 
+        Examples:
+
+          * Extra env vars are added to those of the ``Git``, and win over them:
+
+            >>> import gitbolt
+            >>> _git = gitbolt.get_git_command()
+            >>> _subcmd = _git.git_envs_override(GIT_ADVICE=False, GIT_EDITOR="vi").subcmd_unchecked()
+            >>> _subcmd.git_envs({"GIT_EDITOR": "nano"})
+            {'GIT_ADVICE': 'False', 'GIT_EDITOR': 'nano'}
+
+          * They are kept when the ``Git`` has no env vars of its own:
+
+            >>> _git.subcmd_unchecked().git_envs({"GIT_EDITOR": "nano"})
+            {'GIT_EDITOR': 'nano'}
+
+          * Without env vars on either side the result is ``None``, which lets git inherit the whole environment:
+
+            >>> assert _git.subcmd_unchecked().git_envs() is None
+
         :param extra_git_envs: extraneous git envs supplied by the caller. These will be merged into the resultant
-            git envs and then returned.
-        :return: A cleaned and normalized GitEnvVars dict suitable for use in subprocesses.
+            git envs and then returned. ``None`` adds nothing. ``{}`` is an empty environment, not "no env vars".
+        :return: A cleaned and normalized GitEnvVars dict suitable for use in subprocesses. It is ``None`` when neither
+            the ``Git`` nor the caller gives any env vars.
         """
         env_vars = self.git.build_git_envs()
-        if extra_git_envs and env_vars is not None:
-            env_vars.update(extra_git_envs)
-        return env_vars
+        if extra_git_envs is None:
+            return env_vars
+        return {**(env_vars or {}), **extra_git_envs}

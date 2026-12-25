@@ -406,15 +406,23 @@ would be to make a system that receives CLI commands and does certain modificati
 actually running them. An example:
 
 ```python
+import os
+
 import gitbolt
 
 opts = ["--no-pager", "--namespace", "n1"]  # options received from outside your program.
-envs = dict(GIT_AUTHOR_NAME="ss")  # env-vars received form outside your program.
+envs = {**os.environ, "GIT_AUTHOR_NAME": "ss"}  # the whole environment for git, with the env-vars received.
 git = gitbolt.get_git_command(opts=opts, envs=envs)
 
 # these can later be overridden
 git = git.git_opts_override(namespace="n2")
 ```
+
+Pass `envs` in their entirety: git runs with exactly the `envs` given, and nothing else of your program's environment.
+Your program may have received env-vars of its own (`PATH`, `HOME`, a proxy, credentials), and git sees only the ones
+you put in `envs`. So start from `os.environ` and add or replace the ones you received, as above. Without `HOME`, for
+example, git doesn't read the user's global config. Leave `envs` out (or pass `None`) for git to get your program's
+whole environment. `envs={}` runs git with an empty environment.
 
 ---
 

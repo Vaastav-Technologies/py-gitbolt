@@ -10,13 +10,17 @@ from pathlib import Path
 # region imports
 # region base related imports
 from gitbolt.base import Git as Git
+from gitbolt.base import CanOverrideGitEnvs as CanOverrideGitEnvs
 from gitbolt.base import CanOverrideGitOpts as CanOverrideGitOpts
 from gitbolt.base import HasGitUnderneath as HasGitUnderneath
 from gitbolt.base import GitSubCommand as GitSubCommand
 from gitbolt.base import LsTree as LsTree
 from gitbolt.base import Version as Version
 from gitbolt.base import Add as Add
-from gitbolt.subprocess.base import GitCommand
+from gitbolt.base import HashObject as HashObject
+from gitbolt.base import WritingHashObject as WritingHashObject
+from gitbolt.base import Worktree as Worktree
+from gitbolt.subprocess.base import GitCommand as GitCommand
 from gitbolt.subprocess.base import GitSession as GitSession
 # endregion
 
@@ -29,7 +33,7 @@ from gitbolt.subprocess.runner.simple import SimpleGitCR as _SimpleGitCR
 # endregion
 
 
-def get_git(git_root_dir: Path = Path.cwd()) -> Git:
+def get_git(git_root_dir: Path | None = None) -> Git:
     """
     Get operational and programmatic ``Git``.
 
@@ -50,7 +54,7 @@ def get_git(git_root_dir: Path = Path.cwd()) -> Git:
 
 
 def get_git_command(
-    git_root_dir: Path = Path.cwd(),
+    git_root_dir: Path | None = None,
     *,
     git_prog: str | Path = GIT_CMD,
     opts: list[str] | None = None,

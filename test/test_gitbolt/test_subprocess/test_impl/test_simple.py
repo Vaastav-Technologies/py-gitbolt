@@ -28,6 +28,28 @@ from gitbolt.subprocess.impl.simple import (
 from gitbolt.subprocess.utils.session import cat_file_data, cat_file_tree_data, cat_file_commit_content
 
 
+class TestCommandKeepsOriginalInputs:
+    def test_options_override(self):
+        config = {"user.name": "Alice"}
+        paths = [Path("repo")]
+        git = SimpleGitCommand().git_opts_override(c=config, C=paths)
+        expected = git.build_main_cmd_args().copy()
+
+        config["user.name"] = "Bob"
+        paths.clear()
+        assert git.build_main_cmd_args() == expected
+
+    def test_cli_constructor(self):
+        opts = ["--no-pager"]
+        envs = {"GIT_EDITOR": "vim"}
+        git = CLISimpleGitCommand(opts=opts, envs=envs)
+
+        opts.clear()
+        envs.clear()
+        assert git.build_main_cmd_args() == ["--no-pager"]
+        assert git.build_git_envs() == {"GIT_EDITOR": "vim"}
+
+
 def test_exec_path():
     git = SimpleGitCommand()
     assert isinstance(git.exec_path(), Path)
@@ -1778,9 +1800,10 @@ def _sha1_object_hash(obj_type: str, data: bytes) -> str:
 
 class TestHashObjectSubcmd:
     def test_one_file(self, repo_local):
-        Path(repo_local, "a-file").write_bytes(b"a-file")
+        target = repo_local / "a-file"
+        target.write_text("a-file")
         git = SimpleGitCommand(repo_local)
-        hashed = git.hash_object_subcmd().hash_object(Path(repo_local, "a-file"))
+        hashed = git.hash_object_subcmd().hash_object(target)
         assert hashed == _sha1_object_hash("blob", b"a-file")
         assert isinstance(hashed, str)
 

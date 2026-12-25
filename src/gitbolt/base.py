@@ -116,6 +116,11 @@ class GitSubCommand(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
 class LsTree(GitSubCommand, RootDirOp, Protocol):
     """
     Interface for ``git ls-tree`` command.
+
+    Paths are ``str``, in the encoding that Python uses for file names: UTF-8, unless a POSIX system has another locale.
+    Bytes that aren't valid in it are lone surrogates in the output, as with ``errors="surrogateescape"``. They show with
+    ``z=True`` or when ``core.quotePath`` is ``false``, as git quotes such paths otherwise. Given back to git, such a path
+    works on POSIX. On Windows git can't take it as an argument.
     """
 
     @abstractmethod
@@ -126,7 +131,9 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
 
         :param tree_ish: A tree-ish identifier (commit SHA, branch name, etc.).
         :param ls_tree_opts: Keyword arguments mapping to supported options for ``git ls-tree``.
-        :return: ``ls-tree`` output.
+        :return: ``ls-tree`` output without the final line ending. Spaces in it are kept, as they can be part of a
+            path. With ``z=True`` each entry ends with a NUL instead of a line ending, so nothing is removed.
+        :raises GitExitingException: when an argument has the wrong type, or a value that is refused.
         """
         ...
 
@@ -147,6 +154,11 @@ class LsTree(GitSubCommand, RootDirOp, Protocol):
 class Add(GitSubCommand, RootDirOp, Protocol):
     """
     Interface for ``git add`` command.
+
+    Paths are ``str``, in the encoding that Python uses for file names: UTF-8, unless a POSIX system has another locale.
+    A path with bytes that aren't valid in it has lone surrogates in their place, as with ``errors="surrogateescape"``.
+    Such a path reaches git unchanged in ``pathspec_stdin`` on every system, but as an argument only on POSIX. On Windows
+    it matches only paths that are already in the index, as git can't find a file of that name on the disk.
     """
 
     # TODO: `pathspec: str` -> `pathspec_or_path: str | Path`.

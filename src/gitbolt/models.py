@@ -23,6 +23,9 @@ class GitOpts(TypedDict, total=False):
     These options are applied before any git subcommand (like ``log``, ``commit``, etc.).
 
     For example, in ``git --no-pager log -1 master`` git command, ``--no-pager`` is the main command option.
+
+    A ``bool`` option is a flag: ``True`` passes it to git and ``False`` leaves it out, also when that overrides an
+    earlier ``True``. It doesn't remove a flag that was given to the ``Git`` as plain text.
     """
 
     C: Sequence[Path] | Unset | None
@@ -193,9 +196,12 @@ class GitOpts(TypedDict, total=False):
 
     list_cmds: Sequence[str] | None | Unset
     """
-    Mirror of ``--list-cmds=<category>``.
+    Mirror of ``--list-cmds=<group>[,<group>...]``.
 
-    Used to list available commands grouped by category.
+    Used to list available commands grouped by category. Git lists them and exits as soon as it reads this
+    option, so it runs no subcommand and ignores the options after it. Options are passed in the order they were first
+    set: set the ones that groups like ``alias`` and ``config`` depend on, such as ``C``, before this one.
+    An empty sequence leaves the option out.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt---list-cmdsltgroupgtltgroupgt82308203>`_.
     """
@@ -250,17 +256,6 @@ class GitSSHEnvVars(TypedDict, total=False):
     GIT_SSH_COMMAND: str | Unset
 
 
-class GitTraceEnvVars(TypedDict, total=False):
-    """
-    Env vars mirroring: https://git-scm.com/docs/git#_system
-    """
-
-    GIT_TRACE: Literal[1, 2] | bool | Path | Unset
-    GIT_TRACE_SETUP: Literal[1, 2] | bool | Path | Unset
-    GIT_TRACE_PERFORMANCE: Literal[1, 2] | bool | Path | Unset
-    GIT_TRACE_PACKET: Literal[1, 2] | bool | Path | Unset
-
-
 class GitConfigEnvVars(TypedDict, total=False):
     """
     Env vars mirroring: https://git-scm.com/docs/git#_system
@@ -283,16 +278,57 @@ class GitRepoEnvVars(TypedDict, total=False):
     GIT_ALTERNATE_OBJECT_DIRECTORIES: Path | Unset
 
 
+class GitMainOptEnvVars(TypedDict, total=False):
+    """
+    Env vars that do what a main ``git`` option does.
+
+    Env vars mirroring: https://git-scm.com/docs/git#_other
+
+    Each one has the effect of the main option named in its docstring, which ``GitOpts`` holds. ``GIT_DIR`` and
+    ``GIT_WORK_TREE`` mirror main options too, but stay in ``GitRepoEnvVars``, as git documents them with the
+    repository.
+    """
+
+    GIT_NO_REPLACE_OBJECTS: Literal[1] | bool | Unset
+    """
+    Ignore replacement refs when looking up objects, as ``--no-replace-objects`` (``GitOpts.no_replace_objects``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNOREPLACEOBJECTScode>`_.
+    """
+
+
 class GitNetworkEnvVars(TypedDict, total=False):
     """
     Git network related env vars.
+
+    The proxy env vars are named in upper case here, like the others, but git gets them in lower case: that works on every
+    system, while git ignores ``HTTP_PROXY`` on systems other than Windows. Only the names set by ``git_envs_override()``
+    are changed so. A plain environment, given to a ``Git`` or to a single run, goes to git as it is. If it sets one of
+    them in upper case too, git uses the lower-case one, which is the override. On Windows, where env var names ignore
+    case, git uses the plain one instead if it is given to a single run or is set to take priority over the overrides.
+
+    The ``http.proxy`` config wins over the first three, and ``NO_PROXY`` applies to it too.
     """
 
     GIT_TERMINAL_PROMPT: Literal[0, 1] | bool | Unset
     GIT_HTTP_USER_AGENT: str | Unset
-    GIT_HTTP_PROXY: str | Unset
-    GIT_HTTPS_PROXY: str | Unset
-    GIT_NO_REPLACE_OBJECTS: Literal[1] | bool | Unset
+    HTTP_PROXY: str | Unset
+    """
+    Proxy for ``http://`` remotes. Git gets it as ``http_proxy``.
+    """
+    HTTPS_PROXY: str | Unset
+    """
+    Proxy for ``https://`` remotes. Git gets it as ``https_proxy``.
+    """
+    ALL_PROXY: str | Unset
+    """
+    Proxy for HTTP(S) remotes that the other two don't cover. It doesn't apply to ``ssh://`` and ``git://`` remotes. Git
+    gets it as ``all_proxy``.
+    """
+    NO_PROXY: str | Unset
+    """
+    Comma-separated hosts to reach without a proxy. Git gets it as ``no_proxy``.
+    """
 
 
 GIT_TRACE_TYPE = Literal[0] | bool | Literal[1, 2] | Path | Literal[3, 4, 5, 6, 7, 8, 9]
@@ -301,17 +337,11 @@ Takes values as declared in https://git-scm.com/docs/git#Documentation/git.txt-c
 """
 
 
-class GitLogEnvVars(TypedDict, total=False):
+class GitTraceEnvVars(TypedDict, total=False):
     """
-    Git environment variables related to git's internal debugging, logging, and performance tracing.
+    Env vars mirroring: https://git-scm.com/docs/git#_other
 
-    These allow developers and advanced users to inspect Git's internal behavior.
-    For details, see: https://git-scm.com/docs/git
-
-    All variables support:
-    - `False` or `0`: disabled
-    - `True` or 1–9: write trace to stderr
-    - `Path`: write trace to file
+    ``GitLogEnvVars`` adds more trace env vars to these. Neither has all that git documents (e.g. ``GIT_TRACE_REFS``).
     """
 
     GIT_TRACE: GIT_TRACE_TYPE | Unset
@@ -338,6 +368,21 @@ class GitLogEnvVars(TypedDict, total=False):
     """
     Logs performance data including timing metrics for Git operations.
     Docs: https://git-scm.com/docs/git#Documentation/git.txt-codeGITTRACEPERFORMANCEcode
+    """
+
+
+class GitLogEnvVars(GitTraceEnvVars, total=False):
+    """
+    Git environment variables related to git's internal debugging, logging, and performance tracing.
+
+    These allow developers and advanced users to inspect Git's internal behavior.
+    For details, see: https://git-scm.com/docs/git
+
+    All variables support:
+    - `False` or `0`: disabled
+    - `True`, `1` or `2`: write trace to stderr
+    - 3 to 9: write trace to that file descriptor, which git must have inherited as open
+    - `Path`: append trace to the file. It must be absolute, as git refuses a relative one
     """
 
     GIT_TRACE_PACK_ACCESS: GIT_TRACE_TYPE | Unset
@@ -383,10 +428,11 @@ class GitEnvVars(
     GitCommitEnvVars,
     GitEditorEnvVars,
     GitSSHEnvVars,
-    GitTraceEnvVars,
+    GitLogEnvVars,
     GitConfigEnvVars,
     GitRepoEnvVars,
     GitNetworkEnvVars,
+    GitMainOptEnvVars,
     GitSysEnvVars,
     GitGPGEnvVars,
 ):
@@ -405,6 +451,10 @@ class GitEnvVars(
 
     All variables are optional and can be set to control specific aspects
     of Git's behavior.
+
+    Git gets each value as given, ``False`` included, and decides what it means. It takes ``GIT_NO_REPLACE_OBJECTS`` as
+    on whenever it is set, so ``False`` turns that on too. ``UNSET`` leaves a variable out, also when it overrides an
+    earlier value.
     """
 
     pass
@@ -620,7 +670,7 @@ class GitLsTreeOpts(TypedDict, total=False):
     """
     Mirror of ``-z``.
 
-    Output entries separated with NUL characters instead of newlines.
+    Output entries terminated with NUL characters instead of newlines.
 
     Useful when paths may contain special characters or when scripting.
     """
