@@ -46,6 +46,11 @@ when in doubt.
   own return type where git's output differs. `Add.add()` has an overload for pathspecs, one for
   `pathspec_from_file` and one for reading pathspecs from stdin. `Version.version()` returns a different type when
   `build_options=True`.
+- **Implement an interface only when absolutely necessary**, not because the other commands do. A command is a
+  `RootDirOp` only if it can't do its job without a root directory:
+  - `Version` isn't one, as git's version doesn't depend on a directory.
+  - `HashObject` isn't one, as it only hashes, which needs no repository. `WritingHashObject` is one, as it writes into
+    a repository. Their docs say how they differ (#37).
 - **Check validity against git's source code**, not only its documentation. For now, git 2.53.0
   (<https://github.com/git/git/tree/v2.53.0>). A command's options and their checks are mostly in
   `builtin/<cmd-name>.c`. Base each signature and overload on what that version accepts and refuses.
