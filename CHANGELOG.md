@@ -14,6 +14,10 @@ Date format: YYYY-MM-DD
 - The pytest fixtures `repo_root`, `repo_remote` and `repo_local` now return
   `pathlib.Path` objects.
 
+### Fixed
+
+- Worktree repair now runs `git worktree repair` instead of `git worktree remove`.
+
 ## [0.0.1.dev2] - 2026-11-24
 
 ### Fixed

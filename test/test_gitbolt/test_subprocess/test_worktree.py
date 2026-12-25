@@ -78,3 +78,11 @@ class TestBuildAddCliArgs:
     def test_new_branch_rejects_non_str(self, kwarg):
         with pytest.raises(ValueError, match="branch-name value"):
             _add_args(None, **{kwarg: True})
+
+
+@pytest.mark.parametrize("paths", [(), ("wt",), ("first", "second")])
+def test_repair_builds_repair_command(paths):
+    args = WorktreeCLIArgsBuilder().build_repair_cli_args(
+        *map(Path, paths), relative_paths=UNSET
+    )
+    assert args == ["worktree", "repair", *paths]

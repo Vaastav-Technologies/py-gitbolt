@@ -16,7 +16,7 @@ from vt.utils.commons.commons.core_py import (
 )
 
 from gitbolt.subprocess.constants import WORKTREE_CMD, WORKTREE_LIST_CMD, WORKTREE_ADD_CMD, \
-    WORKTREE_MOVE_CMD, WORKTREE_REMOVE_CMD, WORKTREE_LOCK_CMD, WORKTREE_PRUNE_CMD
+    WORKTREE_MOVE_CMD, WORKTREE_REMOVE_CMD, WORKTREE_REPAIR_CMD, WORKTREE_LOCK_CMD, WORKTREE_PRUNE_CMD
 
 
 # TODO(#125): move build_non_none_list() to vt-commons, next to its UNSET helpers (is_unset(), not_none_not_unset()),
@@ -164,7 +164,7 @@ class WorktreeCLIArgsBuilder(abc.ABC):
                 )]
 
     def build_repair_cli_args(self, *worktrees: Path, relative_paths: bool | Unset) -> list[str]:
-        return [WORKTREE_CMD, WORKTREE_REMOVE_CMD, *[str(worktree) for worktree in worktrees],
+        return [WORKTREE_CMD, WORKTREE_REPAIR_CMD, *[str(worktree) for worktree in worktrees],
                 *build_non_none_list(
                     self._handle_relative_paths_option(relative_paths)
                 )]
