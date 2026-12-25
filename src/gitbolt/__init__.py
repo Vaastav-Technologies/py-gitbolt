@@ -42,8 +42,7 @@ def get_git(git_root_dir: Path | None = None) -> Git:
     >>> git = gitbolt.get_git()
     >>> assert git.version().version() == subprocess.run(['git', 'version'], capture_output=True, text=True).stdout.strip()
 
-    :param git_root_dir: Path to the git repo root directory. ``None`` uses the working directory at the time of this
-        call, even if it changes later. A relative path is resolved each time git runs.
+    :param git_root_dir: Path to the git repo root directory. Defaults to current working directory.
     :returns: The ``Git`` instance with all subcommands.
     """
 
@@ -74,8 +73,7 @@ def get_git_command(
 
     >>> assert git.subcmd_unchecked().run(["version"], text=True).stdout.strip() == subprocess.run(['git', 'version'], capture_output=True, text=True).stdout.strip()
 
-    :param git_root_dir: Path to the git repo root directory. ``None`` uses the working directory at the time of this
-        call, even if it changes later. A relative path is resolved each time git runs.
+    :param git_root_dir: Path to the git repo root directory. Defaults to current working directory.
     :param git_prog: git program name/location. Useful when user wants to run a separate git version/git emulator.
     :param opts: main git cli options. The main git command options like ``--no-replace-objects``, ``--no-pager``, ``-C`` etc are git main command args.
     :param envs: main git cli environment variables (env vars). Not supplying any env vars (default behavior: ``None``)

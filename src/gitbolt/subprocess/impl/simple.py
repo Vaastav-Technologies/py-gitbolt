@@ -427,8 +427,7 @@ class SimpleGitCommand(GitCommand, RootDirOp):
         subcmd_unchecked: UncheckedSubcmd | None = None,
     ):
         """
-        :param git_root_dir: Path to the git repo root directory. ``None`` uses the working directory at the time of this
-            call, even if it changes later. A relative path is resolved each time git runs.
+        :param git_root_dir: Path to the git repo root directory. Defaults to current working directory.
         """
         super().__init__(runner)
         self.git_root_dir = Path.cwd() if git_root_dir is None else git_root_dir
@@ -551,7 +550,7 @@ class CLISimpleGitCommand(SimpleGitCommand):
         subcmd_unchecked: UncheckedSubcmd | None = None,
     ):
         """
-        :param git_root_dir: Path to the git repo root directory, as in ``SimpleGitCommand``.
+        :param git_root_dir: Path to the git repo root directory. Defaults to current working directory.
         :param opts: main git cli options.
         :param envs: main git cli environment variables (env vars). Not supplying any env
             vars (default behavior: ``None``) simply supplies all the env vars to the underlying runner.
