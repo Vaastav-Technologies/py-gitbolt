@@ -369,6 +369,7 @@ class GitCommand(Git, ABC):
             encoding=GIT_ENCODING,
             errors=GIT_ENCODING_ERRORS,
             capture_output=True,
+            env=self.build_git_envs(),
         ).stdout.strip()
         return Path(_path_str)
 
