@@ -235,10 +235,6 @@ class Add(GitSubCommand, RootDirOp, Protocol):
 class Version(GitSubCommand, Protocol):
     """
     Interface for ``git version`` command.
-
-    git's version doesn't depend on a directory, so this starts in the current directory, not in the directory of the
-    ``Git``. The ``C`` option of the ``Git`` applies from there: ``C=[Path("in"), Path("inner")]`` runs in ``in/inner`` of
-    the current directory, which must exist.
     """
 
     class VersionInfo(Protocol):
@@ -663,15 +659,13 @@ class HashObject(GitSubCommand, Protocol):
     """
     Interface for ``git hash-object`` subcommand. Can only calculate hashes and does not write objects to git.
 
-    Hashing needs no repository, so this starts in the current directory, not in the directory of the ``Git``. The ``C``
-    option of the ``Git`` applies from there, and the command runs in the directory that it leads to:
+    Hashing needs no repository. Like every command, it starts in the directory of the ``Git``, and the ``C`` option of
+    the ``Git`` applies from there. In the directory that this leads to:
 
-    * Relative paths are looked up in that directory.
-    * The object format (e.g. SHA-256) and the filters are those of the repository that this directory is in. Outside a
-      repository, the hashes are SHA-1 hashes.
-
-    ``WritingHashObject`` starts in the directory of the ``Git``. Without ``w=True`` it only calculates hashes too, so use
-    it to get the hash that an object has in the repository of the ``Git``.
+    * Relative paths are looked up. Only relative ``stdin_paths`` are looked up from the top of the working tree when the
+      directory is a subdirectory of it, as git does.
+    * The object format (e.g. SHA-256) and the filters are those of its repository. Outside a repository, the hashes are
+      SHA-1 hashes.
     """
 
     # region hash_object and overloads
@@ -814,6 +808,7 @@ class HashObject(GitSubCommand, Protocol):
         :param no_filters: Hash files as-is, without converting CRLF or applying filters.
         :param literally: Allow an object type that would otherwise fail fsck.
         :param tmpdir: Directory for the temporary files. Created when omitted.
+            A relative one is in the current directory, not in the directory of the ``Git``.
         :return: Object hashes, one per stdin payload.
         """
         ...
@@ -843,10 +838,8 @@ class WritingHashObject(HashObject, RootDirOp, Protocol):
     """
     Interface for ``git hash-object`` subcommand which can write objects to git.
 
-    Starts in the directory of the ``Git``, its ``root_dir``, also when it writes nothing. The ``C`` option of the ``Git``
-    applies from there. Relative paths are looked up in the directory that it leads to, and the hashes follow the object
-    format and the filters of its repository. Only relative ``stdin_paths`` are looked up from the top of the working tree
-    when that directory is a subdirectory of it, as git does.
+    Its ``root_dir`` is the directory of the ``Git``. Writing needs a repository there. Without ``w=True`` it hashes as
+    ``HashObject`` does.
     """
 
     # region hash_object and overloads
@@ -914,7 +907,7 @@ class WritingHashObject(HashObject, RootDirOp, Protocol):
         :param literally: Allow an object type that would otherwise fail fsck.
         :param w: Write the resulting objects into the object database.
         :param tmpdir: Directory for the temporary files. Created when omitted.
-            A relative one is in the current directory, not in ``root_dir``.
+            A relative one is in the current directory, not in the directory of the ``Git``.
         :return: Object hashes, one per stdin payload.
         """
         ...
@@ -930,10 +923,9 @@ class Git(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
     """
     Class designed analogous to documentation provided on `git documentation <https://git-scm.com/docs/git>`_.
 
-    ``version()``, ``exec_path()``, ``html_path()``, ``info_path()`` and ``man_path()`` tell about the installed git. They
-    don't depend on a directory, so they start in the current directory, not in the directory of the ``Git``. The ``C``
-    option applies from there: ``C=[Path("in"), Path("inner")]`` runs in ``in/inner`` of the current directory, which must
-    exist.
+    Every command, and also ``version()``, ``exec_path()``, ``html_path()``, ``info_path()`` and ``man_path()``, starts in
+    the directory of the ``Git``, and the ``C`` option applies from there. As in git, that directory must exist, also for
+    a command that doesn't need one.
     """
 
     def version(self) -> Version.VersionInfo:

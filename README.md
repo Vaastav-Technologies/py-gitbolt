@@ -73,7 +73,7 @@ Type-checking ensures runtime safety.
 
 `git hash-object` supports taking multiple files and outputs a hash per file. But in practice, it's most often used to write a single file to the Git object database and return its hash. To match this real-world usage, Gitbolt offers a more ergonomic method that accepts one file and returns one hash — while still giving you the flexibility to access the full range of `git hash-object` capabilities when needed.
 
-Hashing a path or stdin does **not** require a repository. Writing objects (`-w`) does. So `hash_object_subcmd()` starts in the current directory, and `writing_hash_object_subcmd()` in the directory given to `get_git()`. The `C` option (`git -C`) applies from there. This decides where relative paths are looked up, and which repository's object format (e.g. SHA-256) the hashes follow.
+Hashing a path or stdin does **not** require a repository. Writing objects (`-w`) does. Relative paths are looked up in the directory given to `get_git()`, and the hashes follow the object format (e.g. SHA-256) of its repository.
 
 ```python
 from pathlib import Path
@@ -278,7 +278,7 @@ git = SimpleGitCommand()
 git = git.git_opts_override(no_replace_objects=True, git_dir=Path(), paginate=True)
 ```
 
-The `C` option (`git -C`) works as in git: `C=[Path('in'), Path('inner')]` runs a command in `in/inner`. Most commands start from the directory given to `get_git()`. But `version()`, `exec_path()`, `html_path()`, `info_path()`, `man_path()` and `hash_object_subcmd()` need no directory, so they start from the current directory. With an absolute first path, it doesn't matter where a command starts.
+The `C` option (`git -C`) works as in git: `C=[Path('in'), Path('inner')]` runs a command in `in/inner` of the directory given to `get_git()`.
 
 #### 🪢 Chain multiple option overrides fluently
 

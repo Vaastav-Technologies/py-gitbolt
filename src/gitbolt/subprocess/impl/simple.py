@@ -75,6 +75,7 @@ class VersionCommandImpl(VersionCommand, GitSubcmdCommandImpl):
                 check=True,
                 text=True,
                 capture_output=True,
+                cwd=self.git._start_dir(),
                 env=env_vars,
             ).stdout.strip()
 
@@ -506,6 +507,10 @@ class SimpleGitCommand(GitCommand, RootDirOp):
     @property
     def root_dir(self) -> Path:
         return self.git_root_dir
+
+    @override
+    def _start_dir(self) -> Path:
+        return self.root_dir
 
     @override
     def subcmd_unchecked(self) -> UncheckedSubcmd:
