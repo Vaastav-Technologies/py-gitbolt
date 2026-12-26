@@ -5,12 +5,14 @@
 Utility functions related to processors specific to git commands using subprocess.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Final, cast
 
 from vt.utils.commons.commons.core_py import is_unset, not_none_not_unset, Unset
 
+from gitbolt.exceptions import GitUnreadablePropsException
+from gitbolt.models import GitOpts
 from gitbolt.subprocess.constants import (
     GIT_MAIN_OPT_CLI_NAMES,
     GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS,
@@ -318,3 +320,353 @@ def git_main_opts_clean_cap_c(main_opts: list[str]) -> list[str]:
     for index in git_main_opts_cap_c_indices(main_opts):
         removed.update((index, index + 1))
     return [opt for i, opt in enumerate(main_opts) if i not in removed]
+
+
+# region parse_git_main_opts
+
+UNREADABLE_NOT_AN_OPTION: Final[str] = (
+    "git takes it for the subcommand, not for a main option"
+)
+UNREADABLE_UNKNOWN_OPTION: Final[str] = "git has no such main option"
+UNREADABLE_NO_FIELD: Final[str] = "GitOpts has no field for it"
+UNREADABLE_MISSING_VALUE: Final[str] = "it takes a value, and none is given"
+UNREADABLE_PRINTS_AND_EXITS: Final[str] = (
+    "git prints a value and exits on it, without running the subcommand"
+)
+UNREADABLE_CONFIG_ENV: Final[str] = "git needs <name>=<envvar>, with an env var name"
+"""
+The reasons ``parse_git_main_opts()`` gives to ``GitUnreadablePropsException``.
+"""
+
+GIT_MAIN_OPTS_WITH_EQUALS_VALUE: frozenset[str] = frozenset(
+    {
+        "--config-env",
+        "--git-dir",
+        "--work-tree",
+        "--namespace",
+        "--attr-source",
+        "--exec-path",
+        "--list-cmds",
+    }
+)
+"""
+The main git options that take their value after ``=`` (``--git-dir=<path>``), as git 2.53.0's ``handle_options()``
+reads them.
+"""
+
+_FLAG_FIELDS: Final[Mapping[str, str]] = {
+    "--bare": "bare",
+    "--no-replace-objects": "no_replace_objects",
+    "--no-lazy-fetch": "no_lazy_fetch",
+    "--no-optional-locks": "no_optional_locks",
+    "--no-advice": "no_advice",
+    "--literal-pathspecs": "literal_pathspecs",
+    "--glob-pathspecs": "glob_pathspecs",
+    "--noglob-pathspecs": "noglob_pathspecs",
+    "--icase-pathspecs": "icase_pathspecs",
+}
+"""
+The ``GitOpts`` field that each main flag sets.
+"""
+
+_VALUE_FIELDS: Final[Mapping[str, tuple[str, Callable[[str], Any]]]] = {
+    "--git-dir": ("git_dir", Path),
+    "--work-tree": ("work_tree", Path),
+    "--namespace": ("namespace", str),
+    "--attr-source": ("attr_source", str),
+}
+"""
+The ``GitOpts`` field that each single-valued main option sets, and the type of its value.
+"""
+
+_EXITING_OPTS: Final[frozenset[str]] = frozenset(
+    {
+        "--exec-path",
+        "--html-path",
+        "--man-path",
+        "--info-path",
+        "--help",
+        "-h",
+        "--version",
+        "-v",
+    }
+)
+"""
+The main options on which git prints something and exits (a bare ``--exec-path`` among them).
+"""
+
+
+def git_main_opt_split(
+    main_opts: Sequence[str], index: int
+) -> tuple[str, str | None, int]:
+    """
+    Split the main option at ``index`` into its name and value, as git reads it.
+
+    Examples:
+
+      * A flag has no value:
+
+        >>> git_main_opt_split(["--bare"], 0)
+        ('--bare', None, 1)
+
+      * An option that takes a value takes the next argument, whatever it looks like:
+
+        >>> git_main_opt_split(["-c", "-C"], 0)
+        ('-c', '-C', 2)
+
+      * The ``=`` form carries its value:
+
+        >>> git_main_opt_split(["--git-dir=repo/.git"], 0)
+        ('--git-dir', 'repo/.git', 1)
+
+      * An argument that isn't an option ends git's main options:
+
+        >>> git_main_opt_split(["status"], 0)
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read 'status' back into props: git takes it for the subcommand, not for a main option.
+
+      * An option without its value is refused:
+
+        >>> git_main_opt_split(["--namespace"], 0)
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--namespace' back into props: it takes a value, and none is given.
+
+    :param main_opts: git's main options, as on the command line.
+    :param index: the index of the option to split.
+    :return: the option's name, its value or ``None`` for a flag, and the index of the next option.
+    :raises GitUnreadablePropsException: when the argument isn't an option, or a value is missing.
+    """
+    arg = main_opts[index]
+    if not arg.startswith("-"):
+        raise GitUnreadablePropsException(arg, UNREADABLE_NOT_AN_OPTION)
+    if arg in GIT_MAIN_OPTS_WITH_VALUE:
+        if index + 1 >= len(main_opts):
+            raise GitUnreadablePropsException(arg, UNREADABLE_MISSING_VALUE)
+        return arg, main_opts[index + 1], index + 2
+    name, equals, value = arg.partition("=")
+    if equals and name in GIT_MAIN_OPTS_WITH_EQUALS_VALUE:
+        return name, value, index + 1
+    return arg, None, index + 1
+
+
+def git_config_param_split(param: str) -> tuple[str, str | bool]:
+    """
+    Split a ``-c`` parameter into its key and value, at the first ``=``, as git does.
+
+    Examples:
+
+      * A key alone is true:
+
+        >>> git_config_param_split("core.bare")
+        ('core.bare', True)
+
+      * An empty value stays empty:
+
+        >>> git_config_param_split("user.name=")
+        ('user.name', '')
+
+      * Only the first ``=`` splits, so the value keeps the others:
+
+        >>> git_config_param_split("alias.x=!a=b")
+        ('alias.x', '!a=b')
+
+    :param param: the value given to ``-c``.
+    :return: the config key, and its value or ``True``.
+    """
+    key, equals, value = param.partition("=")
+    return (key, value) if equals else (key, True)
+
+
+def git_config_env_split(param: str) -> tuple[str, str]:
+    """
+    Split a ``--config-env`` parameter into its config key and env var name, at the last ``=``, as git does.
+
+    Examples:
+
+      * The env var name follows the last ``=``:
+
+        >>> git_config_env_split("http.extraHeader=GIT_AUTH")
+        ('http.extraHeader', 'GIT_AUTH')
+
+        >>> git_config_env_split("a=b=ENV")
+        ('a=b', 'ENV')
+
+      * git refuses a parameter without ``=`` or without an env var name:
+
+        >>> git_config_env_split("core.bare")
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read 'core.bare' back into props: git needs <name>=<envvar>, with an env var name.
+
+        >>> git_config_env_split("core.bare=")
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read 'core.bare=' back into props: git needs <name>=<envvar>, with an env var name.
+
+    :param param: the value given to ``--config-env``.
+    :return: the config key and the env var name.
+    :raises GitUnreadablePropsException: when there is no ``=`` or no env var name.
+    """
+    key, equals, env_name = param.rpartition("=")
+    if not equals or not env_name:
+        raise GitUnreadablePropsException(param, UNREADABLE_CONFIG_ENV)
+    return key, env_name
+
+
+def _set_config(
+    opts: dict[str, Any], key: str, value: str | bool, field: str, other: str
+) -> None:
+    """
+    Set a config key in ``field`` (``c`` or ``config_env``), and drop it from ``other``, as the later one wins in git.
+    """
+    opts.get(other, {}).pop(key, None)
+    opts.setdefault(field, {})[key] = value
+
+
+def _set_switch(opts: dict[str, Any], field: str, other: str) -> None:
+    """
+    Turn on the flag ``field``, and turn off ``other``, which is the same setting in git (``-p`` and ``-P``).
+    """
+    opts.pop(other, None)
+    opts[field] = True
+
+
+def git_main_opt_apply(opts: dict[str, Any], name: str, value: str | None) -> None:
+    """
+    Apply one main option to ``opts``, as git applies it.
+
+    Examples:
+
+      * A flag is turned on:
+
+        >>> _opts = {}
+        >>> git_main_opt_apply(_opts, "--bare", None)
+        >>> _opts
+        {'bare': True}
+
+      * Each ``-C`` is kept, in order:
+
+        >>> git_main_opt_apply(_opts, "-C", "a")
+        >>> git_main_opt_apply(_opts, "-C", "b")
+        >>> [_p.as_posix() for _p in _opts["C"]]
+        ['a', 'b']
+
+      * ``-P`` turns off an earlier ``-p``, as they are one setting:
+
+        >>> git_main_opt_apply(_opts, "-p", None)
+        >>> git_main_opt_apply(_opts, "-P", None)
+        >>> "paginate" in _opts, _opts["no_pager"]
+        (False, True)
+
+    :param opts: the options read so far, changed in place.
+    :param name: the option's name.
+    :param value: the option's value, or ``None`` for a flag.
+    :raises GitUnreadablePropsException: when ``GitOpts`` has no field for the option, git doesn't know it, or git
+        prints something and exits on it.
+    """
+    if name in _FLAG_FIELDS:
+        opts[_FLAG_FIELDS[name]] = True
+    elif name in _VALUE_FIELDS and value is not None:
+        field, make = _VALUE_FIELDS[name]
+        opts[field] = make(value)
+    elif name == "-C" and value is not None:
+        opts.setdefault("C", []).append(Path(value))
+    elif name == "-c" and value is not None:
+        _set_config(opts, *git_config_param_split(value), "c", "config_env")
+    elif name == "--config-env" and value is not None:
+        _set_config(opts, *git_config_env_split(value), "config_env", "c")
+    elif name == "--exec-path" and value is not None:
+        opts["exec_path"] = Path(value)
+    elif name in ("-p", "--paginate"):
+        _set_switch(opts, "paginate", "no_pager")
+    elif name in ("-P", "--no-pager"):
+        _set_switch(opts, "no_pager", "paginate")
+    elif name == "--no-literal-pathspecs":
+        opts.pop("literal_pathspecs", None)
+    elif name in _EXITING_OPTS:
+        raise GitUnreadablePropsException(name, UNREADABLE_PRINTS_AND_EXITS)
+    elif name == "--shallow-file":
+        raise GitUnreadablePropsException(name, UNREADABLE_NO_FIELD)
+    else:
+        raise GitUnreadablePropsException(name, UNREADABLE_UNKNOWN_OPTION)
+
+
+def parse_git_main_opts(main_opts: Sequence[str]) -> GitOpts:
+    """
+    Read git's main options back into ``GitOpts``, as git 2.53.0's ``handle_options()`` applies them.
+
+    The result says what git applies, not what was asked:
+
+    * a single-valued option keeps its last value, and ``-p``/``-P`` are one setting, the last one kept;
+    * ``-c`` and ``--config-env`` add up key by key. git puts both in one ordered list, so a key set by both is kept
+      only where it was set last. ``--config-env`` keeps the env var's name, not its value;
+    * every ``-C`` is kept, in order, an empty one too;
+    * ``--no-literal-pathspecs`` cancels ``--literal-pathspecs``;
+    * nothing after the first ``--list-cmds=`` is read, as git lists the commands and exits there.
+
+    A multi-valued config key given twice keeps only its last value.
+
+    Examples:
+
+      * No options give no ``GitOpts``:
+
+        >>> parse_git_main_opts([])
+        {}
+
+      * A ``-C`` that is the value of ``-c`` isn't a directory:
+
+        >>> _opts = parse_git_main_opts(["-c", "-C", "-C", "x"])
+        >>> _opts["c"], [str(_p) for _p in _opts["C"]]
+        ({'-C': True}, ['x'])
+
+      * The last of ``-p`` and ``-P`` wins:
+
+        >>> parse_git_main_opts(["-P", "--paginate"])
+        {'paginate': True}
+
+      * A key set by ``-c`` and then by ``--config-env`` is git's env var one:
+
+        >>> parse_git_main_opts(["-c", "a.b=1", "--config-env", "a.b=ENV"])
+        {'config_env': {'a.b': 'ENV'}}
+
+      * Nothing after ``--list-cmds=`` applies:
+
+        >>> parse_git_main_opts(["--bare", "--list-cmds=main,others", "--no-pager"])
+        {'bare': True, 'list_cmds': ['main', 'others']}
+
+      * An option ``GitOpts`` can't hold is refused:
+
+        >>> parse_git_main_opts(["--shallow-file", "f"])
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--shallow-file' back into props: GitOpts has no field for it.
+
+      * A bare ``--exec-path`` is refused, as git prints the path and exits:
+
+        >>> parse_git_main_opts(["--exec-path"])
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--exec-path' back into props: git prints a value and exits on it, without running the subcommand.
+
+      * An option git doesn't know is refused:
+
+        >>> parse_git_main_opts(["--frobnicate"])
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--frobnicate' back into props: git has no such main option.
+
+    :param main_opts: git's main options, as on the command line.
+    :return: the options git applies.
+    :raises GitUnreadablePropsException: when an argument isn't a main option, lacks its value, has no ``GitOpts``
+        field, is unknown to git, or makes git print something and exit; or when git refuses a ``--config-env``.
+    """
+    opts: dict[str, Any] = {}
+    index = 0
+    while index < len(main_opts):
+        name, value, index = git_main_opt_split(main_opts, index)
+        if name == "--list-cmds" and value is not None:
+            opts["list_cmds"] = value.split(",")
+            break
+        git_main_opt_apply(opts, name, value)
+    for field in ("c", "config_env"):
+        if opts.get(field) == {}:
+            del opts[field]
+    return cast(GitOpts, opts)
+
+
+# endregion
