@@ -213,7 +213,7 @@ class TestVersionAndPathMethodsStartInTheDirectoryOfTheGit:
 
     def test_c_given_as_cli_opts(self, git, ask_git):
         """
-        A tool passes its own ``-C in -C inner`` on as text, and the current directory changes afterwards.
+        A tool passes its own ``-C in-root -C inner`` on as text, while the current directory is another one.
         """
         cli_git = CLISimpleGitCommand(git.root_dir, opts=["-C", "in-root", "-C", "inner"])
         assert ask_git(cli_git) == ask_git(git)

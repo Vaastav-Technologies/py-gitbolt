@@ -838,8 +838,8 @@ class WritingHashObject(HashObject, RootDirOp, Protocol):
     """
     Interface for ``git hash-object`` subcommand which can write objects to git.
 
-    Its ``root_dir`` is the directory of the ``Git``. Writing needs a repository there. Without ``w=True`` it hashes as
-    ``HashObject`` does.
+    Its ``root_dir`` is the directory of the ``Git``. Writing needs a repository in the directory that the ``C`` option
+    leads to from there. Without ``w=True`` it hashes as ``HashObject`` does.
     """
 
     # region hash_object and overloads
@@ -925,7 +925,7 @@ class Git(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
 
     Every command, and also ``version()``, ``exec_path()``, ``html_path()``, ``info_path()`` and ``man_path()``, starts in
     the directory of the ``Git``, and the ``C`` option applies from there. As in git, that directory must exist, also for
-    a command that doesn't need one.
+    a command that doesn't need one. Otherwise an ``OSError`` is raised.
     """
 
     def version(self) -> Version.VersionInfo:
