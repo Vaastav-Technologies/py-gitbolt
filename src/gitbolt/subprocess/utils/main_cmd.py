@@ -14,7 +14,10 @@ from vt.utils.commons.commons.core_py import is_unset, not_none_not_unset, Unset
 from gitbolt.exceptions import GitUnreadablePropsException
 from gitbolt.models import GitOpts
 from gitbolt.subprocess.constants import (
+    GIT_MAIN_OPT_CLI_ALIASES,
     GIT_MAIN_OPT_CLI_NAMES,
+    GIT_MAIN_OPT_EQUALS_VALUE_FIELDS,
+    GIT_MAIN_OPT_FLAG_FIELDS,
     GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS,
     GIT_MAIN_OPT_SHALLOW_FILE,
 )
@@ -339,49 +342,34 @@ The reasons ``parse_git_main_opts()`` gives to ``GitUnreadablePropsException``.
 """
 
 GIT_MAIN_OPTS_WITH_EQUALS_VALUE: frozenset[str] = frozenset(
-    {
-        "--config-env",
-        "--git-dir",
-        "--work-tree",
-        "--namespace",
-        "--attr-source",
-        "--exec-path",
-        "--list-cmds",
-    }
+    GIT_MAIN_OPT_CLI_NAMES[field] for field in GIT_MAIN_OPT_EQUALS_VALUE_FIELDS
 )
 """
 The main git options that take their value after ``=`` (``--git-dir=<path>``), as git 2.53.0's ``handle_options()``
 reads them.
 """
 
-_FLAG_FIELDS: Final[Mapping[str, str]] = {
-    "--bare": "bare",
-    "--no-replace-objects": "no_replace_objects",
-    "--no-lazy-fetch": "no_lazy_fetch",
-    "--no-optional-locks": "no_optional_locks",
-    "--no-advice": "no_advice",
-    "--literal-pathspecs": "literal_pathspecs",
-    "--glob-pathspecs": "glob_pathspecs",
-    "--noglob-pathspecs": "noglob_pathspecs",
-    "--icase-pathspecs": "icase_pathspecs",
-}
+GIT_MAIN_OPT_NO_LITERAL_PATHSPECS: Final[str] = "--no-literal-pathspecs"
 """
-The ``GitOpts`` field that each main flag sets.
+The main option that turns off ``--literal-pathspecs``. ``GitOpts`` has no field of its own for it.
 """
 
-_VALUE_FIELDS: Final[Mapping[str, tuple[str, Callable[[str], Any]]]] = {
-    "--git-dir": ("git_dir", Path),
-    "--work-tree": ("work_tree", Path),
-    "--namespace": ("namespace", str),
-    "--attr-source": ("attr_source", str),
+_FIELD_OF_NAME: Final[Mapping[str, str]] = {
+    **{name: field for field, name in GIT_MAIN_OPT_CLI_NAMES.items()},
+    **{alias: field for field, alias in GIT_MAIN_OPT_CLI_ALIASES.items()},
 }
 """
-The ``GitOpts`` field that each single-valued main option sets, and the type of its value.
+The ``GitOpts`` field that each CLI name and alias of a main option stands for.
+"""
+
+_SWITCHED_OFF: Final[Mapping[str, str]] = {"paginate": "no_pager", "no_pager": "paginate"}
+"""
+The flag that each of ``-p`` and ``-P`` turns off, as they are one setting in git.
 """
 
 _EXITING_OPTS: Final[frozenset[str]] = frozenset(
     {
-        "--exec-path",
+        GIT_MAIN_OPT_CLI_NAMES["exec_path"],
         "--html-path",
         "--man-path",
         "--info-path",
@@ -529,6 +517,55 @@ def _set_switch(opts: dict[str, Any], field: str, other: str) -> None:
     opts[field] = True
 
 
+def _setter(field: str, make: Callable[[str], Any]) -> Callable[[dict[str, Any], str], None]:
+    """
+    Get the setter of a single-valued ``GitOpts`` field, which makes the field's value from the option's with ``make``.
+    """
+
+    def set_field(opts: dict[str, Any], value: str) -> None:
+        opts[field] = make(value)
+
+    return set_field
+
+
+def _add_cap_c(opts: dict[str, Any], value: str) -> None:
+    """
+    Add a ``-C`` path after the earlier ones.
+    """
+    opts.setdefault("C", []).append(Path(value))
+
+
+def _add_config(opts: dict[str, Any], value: str) -> None:
+    """
+    Add a ``-c`` parameter, which wins over an earlier one of the same key.
+    """
+    _set_config(opts, *git_config_param_split(value), "c", "config_env")
+
+
+def _add_config_env(opts: dict[str, Any], value: str) -> None:
+    """
+    Add a ``--config-env`` parameter, which wins over an earlier one of the same key.
+    """
+    _set_config(opts, *git_config_env_split(value), "config_env", "c")
+
+
+_VALUE_SETTERS: Final[Mapping[str, Callable[[dict[str, Any], str], None]]] = {
+    "C": _add_cap_c,
+    "c": _add_config,
+    "config_env": _add_config_env,
+    "exec_path": _setter("exec_path", Path),
+    "git_dir": _setter("git_dir", Path),
+    "work_tree": _setter("work_tree", Path),
+    "namespace": _setter("namespace", str),
+    "attr_source": _setter("attr_source", str),
+    "list_cmds": _setter("list_cmds", lambda groups: groups.split(",")),
+}
+"""
+How the value of each ``GitOpts`` field that takes one is read: its keys are ``GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS``
+and ``GIT_MAIN_OPT_EQUALS_VALUE_FIELDS`` together.
+"""
+
+
 def git_main_opt_apply(opts: dict[str, Any], name: str, value: str | None) -> None:
     """
     Apply one main option to ``opts``, as git applies it.
@@ -562,28 +599,31 @@ def git_main_opt_apply(opts: dict[str, Any], name: str, value: str | None) -> No
     :raises GitUnreadablePropsException: when ``GitOpts`` has no field for the option, git doesn't know it, or git
         prints something and exits on it.
     """
-    if name in _FLAG_FIELDS:
-        opts[_FLAG_FIELDS[name]] = True
-    elif name in _VALUE_FIELDS and value is not None:
-        field, make = _VALUE_FIELDS[name]
-        opts[field] = make(value)
-    elif name == "-C" and value is not None:
-        opts.setdefault("C", []).append(Path(value))
-    elif name == "-c" and value is not None:
-        _set_config(opts, *git_config_param_split(value), "c", "config_env")
-    elif name == "--config-env" and value is not None:
-        _set_config(opts, *git_config_env_split(value), "config_env", "c")
-    elif name == "--exec-path" and value is not None:
-        opts["exec_path"] = Path(value)
-    elif name in ("-p", "--paginate"):
-        _set_switch(opts, "paginate", "no_pager")
-    elif name in ("-P", "--no-pager"):
-        _set_switch(opts, "no_pager", "paginate")
-    elif name == "--no-literal-pathspecs":
+    field = _FIELD_OF_NAME.get(name)
+    if field is None:
+        _apply_without_field(opts, name)
+    elif field in _SWITCHED_OFF:
+        _set_switch(opts, field, _SWITCHED_OFF[field])
+    elif field in GIT_MAIN_OPT_FLAG_FIELDS:
+        opts[field] = True
+    elif value is not None:
+        _VALUE_SETTERS[field](opts, value)
+    else:
+        _apply_without_field(opts, name)  # a bare --exec-path or --list-cmds doesn't set its field
+
+
+def _apply_without_field(opts: dict[str, Any], name: str) -> None:
+    """
+    Apply a main option that sets no ``GitOpts`` field, as git applies it, or refuse it.
+
+    :raises GitUnreadablePropsException: when ``GitOpts`` has no field for the option, git doesn't know it, or git
+        prints something and exits on it.
+    """
+    if name == GIT_MAIN_OPT_NO_LITERAL_PATHSPECS:
         opts.pop("literal_pathspecs", None)
     elif name in _EXITING_OPTS:
         raise GitUnreadablePropsException(name, UNREADABLE_PRINTS_AND_EXITS)
-    elif name == "--shallow-file":
+    elif name == GIT_MAIN_OPT_SHALLOW_FILE:
         raise GitUnreadablePropsException(name, UNREADABLE_NO_FIELD)
     else:
         raise GitUnreadablePropsException(name, UNREADABLE_UNKNOWN_OPTION)
@@ -659,10 +699,9 @@ def parse_git_main_opts(main_opts: Sequence[str]) -> GitOpts:
     index = 0
     while index < len(main_opts):
         name, value, index = git_main_opt_split(main_opts, index)
-        if name == "--list-cmds" and value is not None:
-            opts["list_cmds"] = value.split(",")
-            break
         git_main_opt_apply(opts, name, value)
+        if "list_cmds" in opts:
+            break  # git lists the commands and exits here
     for field in ("c", "config_env"):
         if opts.get(field) == {}:
             del opts[field]
