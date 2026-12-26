@@ -17,7 +17,7 @@ from vt.utils.commons.commons.op import RootDirOp
 from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
 
 from gitbolt.exceptions import GitExitingException
-from gitbolt.models import GitOpts, GitAddOpts, GitLsTreeOpts, GitEnvVars
+from gitbolt.models import GitOpts, GitAddOpts, GitLsTreeOpts, GitEnvVars, GitProps
 from gitbolt.ls_tree import LsTreeArgsValidator, UtilLsTreeArgsValidator
 from gitbolt.add import AddArgsValidator, UtilAddArgsValidator
 from gitbolt.hash_object import HashObjectArgsValidator, UtilHashObjectArgsValidator
@@ -927,6 +927,23 @@ class Git(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
     the directory of the ``Git``, and the ``C`` option applies from there. As in git, that directory must exist, also for
     a command that doesn't need one. Otherwise an ``OSError`` is raised.
     """
+
+    @property
+    @abstractmethod
+    def props(self) -> GitProps:
+        """
+        Get what this git will be run with, and the values derived from it.
+
+        The options are those git applies, read back as git reads them, and the env vars are those this git sets, each
+        with the type that ``GitEnvVars`` declares for it. ``effective_dir`` is where every command of this git runs.
+        Reading it never runs git. Implementations may cache it, as a ``Git`` doesn't change once made: an override
+        makes a new ``Git``, with its own props.
+
+        :return: a snapshot of this git's settings.
+        :raises GitUnreadablePropsException: when a main option or an env var this git was given can't be read back
+            into ``GitOpts`` or ``GitEnvVars``. Running commands never raises it.
+        """
+        ...
 
     def version(self) -> Version.VersionInfo:
         """

@@ -44,8 +44,9 @@ from gitbolt.subprocess.ls_tree import (
 )
 from gitbolt.subprocess.runner import GitCommandRunner
 from gitbolt.subprocess.constants import PROXY_ENV_VARS
-from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars
-from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args
+from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars, GitProps
+from gitbolt.subprocess.utils.envs import parse_git_envs
+from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args, parse_git_main_opts
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
 from gitbolt.subprocess.constants import GIT_MAIN_OPT_CLI_NAMES
@@ -66,6 +67,7 @@ class GitCommand(Git, ABC):
         self._main_cmd_opts: GitOpts = {}
         self._env_vars: GitEnvVars | None = None
         self._cmd_str_repr: str | None = None
+        self._props: GitProps | None = None
         self._main_cmd_opt_builders: dict[str, Callable[[], list[str]]] = {
             "C": self._main_cmd_cap_c_args,
             "c": self._main_cmd_small_c_args,
@@ -180,6 +182,7 @@ class GitCommand(Git, ABC):
         _main_cmd_opts = merge_git_opts(overrides, self._main_cmd_opts)
         _git_cmd._main_cmd_opts = _main_cmd_opts
         _git_cmd._cmd_str_repr = None   # make sure that the string representation is recomputed
+        _git_cmd._props = None
         return _git_cmd
 
     def _main_cmd_cap_c_args(self) -> list[str]:
@@ -335,7 +338,60 @@ class GitCommand(Git, ABC):
             _env_vars = overrides
         _git_cmd._env_vars = _env_vars
         _git_cmd._cmd_str_repr = None
+        _git_cmd._props = None
         return _git_cmd
+
+    # endregion
+
+    # region props
+    @override
+    @property
+    def props(self) -> GitProps:
+        """
+        Get what this git will be run with, read back from the command line and the env vars that git gets.
+
+        Built on the first read, then cached: this ``Git`` doesn't change, and each override makes a new one, with its
+        own props. See ``Git.props``.
+
+        Examples:
+
+          * The options come back as git reads them, so the last of ``-p`` and ``-P`` wins:
+
+            >>> import gitbolt
+            >>> _git = gitbolt.get_git_command(Path("repo"), opts=["--paginate"], prefer_cli=True)
+            >>> _git.git_opts_override(no_pager=True).props.opts
+            {'paginate': True}
+
+          * The env vars come back with their declared types:
+
+            >>> _git = gitbolt.get_git_command(Path("repo"), envs={"GIT_DIR": "repo.git", "PATH": "bin"})
+            >>> _git.props.envs == {"GIT_DIR": Path("repo.git")}
+            True
+
+          * Every ``-C`` moves the directory where the commands run:
+
+            >>> _git = gitbolt.get_git_command(Path("repo")).git_opts_override(C=[Path("a"), Path("b")])
+            >>> _git.props.effective_dir == Path("repo", "a", "b")
+            True
+
+        :raises GitUnreadablePropsException: when a raw main option or env var can't be read back.
+        """
+        if self._props is None:
+            self._props = self._make_props()
+        return self._props
+
+    def _make_props(self) -> GitProps:
+        """
+        Read this git's props back from the main options and the env vars that git gets.
+
+        :raises GitUnreadablePropsException: when a main option or env var can't be read back.
+        """
+        start_dir = self._start_dir()
+        return GitProps(
+            parse_git_main_opts(self.build_main_cmd_args()),
+            parse_git_envs(self.build_git_envs() or {}),
+            Path(".") if start_dir is None else start_dir,
+        )
 
     # endregion
 
@@ -476,6 +532,7 @@ class GitCommand(Git, ABC):
         cloned._main_cmd_opts = self._main_cmd_opts
         cloned._env_vars = self._env_vars
         cloned._cmd_str_repr = self._cmd_str_repr
+        cloned._props = self._props
         # endregion
         return cloned
 
