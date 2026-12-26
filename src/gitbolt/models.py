@@ -7,11 +7,13 @@ models and datatypes related to git and git subcommands.
 
 from __future__ import annotations
 
+import copy
 from datetime import datetime
+from functools import cached_property
 from pathlib import Path
-from typing import TypedDict, Sequence, Literal
+from typing import Any, Final, TypedDict, Sequence, Literal, cast
 
-from vt.utils.commons.commons.core_py import Unset
+from vt.utils.commons.commons.core_py import UNSET, Unset, not_none_not_unset
 
 
 # git main command options
@@ -749,3 +751,196 @@ class GitLsTreeOpts(TypedDict, total=False):
 
     Works similarly to pathspec in other Git commands.
     """
+
+
+# region GitProps
+GIT_PROPS_WRONG_TYPE_MSG: Final[str] = "GitProps {param} must be a {expected}, not {actual}."
+"""
+Message of the ``TypeError`` raised when ``GitProps`` is given an argument of the wrong type.
+"""
+
+
+class GitProps:
+    """
+    Know what a ``Git`` will be run with, and the values derived from it.
+
+    Reading props never runs git and never reads the process environment: everything is computed from what the props
+    are given. Values that need git's own answer, like the repository's top level, stay commands.
+
+    A ``GitProps`` is a snapshot: it copies what it is given, and gives out copies. Every read gives an equal value.
+    Derived values are computed on their first read and cached. Concurrent first reads may compute a value twice, with
+    equal results, so sharing a ``GitProps`` between threads is safe.
+
+    Examples:
+
+      * Options and env vars come back as given, without those that are ``None`` or ``Unset``:
+
+        >>> from vt.utils.commons.commons.core_py import UNSET
+        >>> _props = GitProps(
+        ...     {"no_pager": True, "bare": None, "namespace": UNSET},
+        ...     {"GIT_TRACE": True, "GIT_EDITOR": UNSET},
+        ...     Path("repo"),
+        ... )
+        >>> _props.opts
+        {'no_pager': True}
+        >>> _props.envs
+        {'GIT_TRACE': True}
+
+      * Changing what was given, or what came back, changes nothing in the props:
+
+        >>> _opts: GitOpts = {"c": {"user.name": "Alice"}}
+        >>> _props = GitProps(_opts, {}, Path("repo"))
+        >>> _opts["c"]["user.name"] = "Bob"
+        >>> _props.opts["c"]["user.name"] = "Carol"
+        >>> _props.opts
+        {'c': {'user.name': 'Alice'}}
+
+      * With no ``-C``, commands run in the start directory:
+
+        >>> GitProps({}, {}, Path("repo")).effective_dir == Path("repo")
+        True
+
+      * Each ``-C`` moves on from the one before it, and an empty one doesn't move:
+
+        >>> GitProps({"C": [Path("a"), Path(""), Path("b")]}, {}, Path("repo")).effective_dir == Path("repo", "a", "b")
+        True
+
+      * An absolute ``-C`` starts again from itself:
+
+        >>> _elsewhere = Path.cwd() / "elsewhere"
+        >>> GitProps({"C": [Path("a"), _elsewhere, Path("b")]}, {}, Path("repo")).effective_dir == _elsewhere / "b"
+        True
+
+      * A relative start directory gives a relative result, left unresolved:
+
+        >>> GitProps({"C": [Path("..")]}, {}, Path(".")).effective_dir == Path("..")
+        True
+
+      * Arguments of the wrong type are refused:
+
+        >>> GitProps(["--no-pager"], {}, Path("repo"))
+        Traceback (most recent call last):
+        TypeError: GitProps opts must be a dict, not list.
+        >>> GitProps({}, [], Path("repo"))
+        Traceback (most recent call last):
+        TypeError: GitProps envs must be a dict, not list.
+        >>> GitProps({}, {}, "repo")
+        Traceback (most recent call last):
+        TypeError: GitProps start_dir must be a Path, not str.
+    """
+
+    def __init__(self, opts: GitOpts, envs: GitEnvVars, start_dir: Path) -> None:
+        """
+        Make the props of a ``Git`` from what it will be run with.
+
+        Only checks the argument types and deep-copies ``opts`` and ``envs``. Nothing is derived here.
+
+        :param opts: the main options git will apply, in effect.
+        :param envs: the git environment variables the ``Git`` sets.
+        :param start_dir: the directory where the ``Git``'s commands start, before any ``-C``. ``Path(".")`` is the
+            current working directory.
+        :raises TypeError: when ``opts`` or ``envs`` is not a ``dict``, or ``start_dir`` is not a ``Path``.
+        """
+        _require_type("opts", opts, dict)
+        _require_type("envs", envs, dict)
+        _require_type("start_dir", start_dir, Path)
+        self._given_opts = _deep_copy(opts)
+        self._given_envs = _deep_copy(envs)
+        self._start_dir = start_dir
+
+    @property
+    def opts(self) -> GitOpts:
+        """
+        Get the main options git will apply.
+
+        The props of a ``Git`` read them from the command line git gets, so they are combined as git combines them: a
+        single-valued option takes its last value, ``-c`` and ``--config-env`` add up key by key, every ``-C`` is kept
+        in order, ``-p``/``-P`` take the last one, and nothing after the first ``--list-cmds`` applies. An override
+        can't remove an option given as raw text, so it is still here. Options that are ``None`` or ``Unset`` are left
+        out.
+
+        Each read gives a new deep copy: changing it changes neither these props nor the ``Git``.
+
+        :return: the main options, without those that are ``None`` or ``Unset``.
+        """
+        return _deep_copy(self._set_opts)
+
+    @property
+    def envs(self) -> GitEnvVars:
+        """
+        Get the git environment variables the ``Git`` sets, after every override and raw variable is combined.
+
+        Only variables named in ``GitEnvVars`` are included, each with the type that ``GitEnvVars`` declares for it,
+        and only those the ``Git`` sets itself. Variables the process inherits are not. Variables that are ``None`` or
+        ``Unset`` are left out.
+
+        Each read gives a new deep copy: changing it changes neither these props nor the ``Git``.
+
+        :return: the git environment variables, without those that are ``None`` or ``Unset``.
+        """
+        return _deep_copy(self._set_envs)
+
+    @cached_property
+    def effective_dir(self) -> Path:
+        """
+        Get the directory where every command of this git runs: the start directory, moved by each ``-C`` of ``opts``.
+
+        Each ``-C`` is relative to the one before it, as git changes directory once per ``-C``, so an absolute one
+        starts again from itself. An empty ``-C`` doesn't move it. With no ``-C`` it is the start directory. No
+        environment variable moves it: ``GIT_DIR`` and ``GIT_WORK_TREE`` don't change where git starts.
+
+        It is a path computation. It isn't checked to exist or to be a repository, it isn't the repository's top level
+        (``git rev-parse --show-toplevel``), and it is returned as composed, not resolved. A relative result is
+        relative to the current working directory.
+
+        Computed on the first read, then cached.
+
+        :return: the start directory joined with every ``-C``, in order.
+        """
+        cap_c = self._set_opts.get("C")
+        if cap_c is None or isinstance(cap_c, Unset):
+            return self._start_dir
+        return self._start_dir.joinpath(*cap_c)
+
+    @cached_property
+    def _set_opts(self) -> GitOpts:
+        """
+        Get the given options without those that are ``None`` or ``Unset``, computed once.
+        """
+        return cast(GitOpts, _without_unset(self._given_opts))
+
+    @cached_property
+    def _set_envs(self) -> GitEnvVars:
+        """
+        Get the given env vars without those that are ``None`` or ``Unset``, computed once.
+        """
+        return cast(GitEnvVars, _without_unset(self._given_envs))
+
+
+def _require_type(param: str, value: object, expected: type) -> None:
+    """
+    Refuse a ``GitProps`` argument that is not of the ``expected`` type.
+
+    :raises TypeError: when ``value`` is not an instance of ``expected``.
+    """
+    if not isinstance(value, expected):
+        raise TypeError(
+            GIT_PROPS_WRONG_TYPE_MSG.format(param=param, expected=expected.__name__, actual=type(value).__name__)
+        )
+
+
+def _deep_copy[T](value: T) -> T:
+    """
+    Get a deep copy of ``value`` that keeps ``UNSET`` itself, as ``Unset`` values are told apart by identity.
+    """
+    return copy.deepcopy(value, {id(UNSET): UNSET})
+
+
+def _without_unset(values: Any) -> dict[str, Any]:
+    """
+    Get a copy of ``values`` without the keys whose value is ``None`` or ``Unset``.
+    """
+    return {key: value for key, value in values.items() if not_none_not_unset(value)}
+
+
+# endregion
