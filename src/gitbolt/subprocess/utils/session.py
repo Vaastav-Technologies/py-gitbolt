@@ -351,6 +351,8 @@ def cat_file_commit_data(cat_file_popen: subprocess.Popen[bytes], commit_hash: b
     :param cat_file_popen: long-running ``git cat-file --batch`` process in bytes mode and pipes its stdin and stdout.
     :param commit_hash: commit hash to be read from cat-file.
     :return: ``RawCommitBytesObj`` for programmatic use.
+    :raises GitExitingException: with the ``ERR_DATA_FORMAT_ERR`` exit code, when the date of the author or committer
+        isn't ``<unix-seconds> <+|-HHMM>``, or is out of the range ``datetime`` can hold.
     """
     commit_cat_file_content = cat_file_commit_content(cat_file_popen, commit_hash)
     return parse_cat_file_commit_data(commit_hash, commit_cat_file_content)
@@ -363,6 +365,8 @@ def parse_cat_file_commit_data(commit_hash, commit_cat_file_content) -> RawCommi
     :param commit_hash: hash of the commit to get parsed ``cat-file`` data for.
     :param commit_cat_file_content: the ``cat-file`` commit content.
     :returns: parsed and programmatic ``RawCommitBytesObj``.
+    :raises GitExitingException: with the ``ERR_DATA_FORMAT_ERR`` exit code, when the date of the author or committer
+        isn't ``<unix-seconds> <+|-HHMM>``, or is out of the range ``datetime`` can hold.
     """
     r = parse_cat_file_commit_content(commit_cat_file_content)
     author = GitRawActor.from_commit_bytes(r.author_val)
