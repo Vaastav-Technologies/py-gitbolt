@@ -376,8 +376,11 @@ def parse_cat_file_commit_data(commit_hash, commit_cat_file_content,
         date of the author or committer isn't ``<unix-seconds> <+|-HHMM>``, or is out of the range ``datetime`` can hold.
     """
     r = parse_cat_file_commit_content(commit_cat_file_content)
-    author = GitRawActor.from_commit_bytes(r.author_val, exact_git_behavior=exact_git_behavior)
-    committer = GitRawActor.from_commit_bytes(r.committer_val, exact_git_behavior=exact_git_behavior)
+    commit_name = commit_hash.decode(errors="replace")
+    author = GitRawActor.from_commit_bytes(r.author_val, exact_git_behavior=exact_git_behavior,
+                                           source=f"author of commit {commit_name}")
+    committer = GitRawActor.from_commit_bytes(r.committer_val, exact_git_behavior=exact_git_behavior,
+                                              source=f"committer of commit {commit_name}")
     signature = GitRawSignature(r.signature_val) if r.signature_val else None
     return RawCommitBytesObj(commit_hash, r.tree_val, r.commit_parents_vals, author, committer, signature,
                              r.commit_message)

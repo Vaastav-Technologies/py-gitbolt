@@ -5,6 +5,7 @@
 Tests for the models of the git session utilities.
 """
 import datetime
+import warnings
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
 from gitbolt.exceptions import GitExactBehaviorWarning, GitExitingException
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
 from gitbolt.subprocess.utils.models import GitRawActor
-from gitbolt.subprocess.utils.session import cat_file_commit_data
+from gitbolt.subprocess.utils.session import cat_file_commit_data, parse_cat_file_commit_data
 
 SECONDS = 1700001000
 """
@@ -94,7 +95,8 @@ class TestGitRawActorTime:
         ],
     )
     def test_refuses_a_malformed_date(self, date: bytes):
-        with pytest.raises(GitExitingException, match="Malformed author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1") as exc_info:
+        refusal = "Malformed author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1"
+        with pytest.raises(GitExitingException, match=refusal) as exc_info:
             GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=False)
         assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
 
@@ -107,10 +109,13 @@ class TestGitRawActorTime:
             b"1700001000 +99999999999999999999",
             b"253402300800 +0000",
             b"99999999999999999999 +0000",
+            b"9" * 5000 + b" +0000",
+            b"1700001000 +" + b"9" * 5000,
         ],
     )
     def test_refuses_an_out_of_range_date(self, date: bytes):
-        with pytest.raises(GitExitingException, match="Out of range author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1") as exc_info:
+        refusal = "Out of range author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1"
+        with pytest.raises(GitExitingException, match=refusal) as exc_info:
             GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=False)
         assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
 
@@ -133,6 +138,9 @@ class TestExactGitBehavior:
             (b"17000010x0 +0530", 0),
             (b"99999999999999999999 +0000", 0),
             (b"253402300800 +0000", 0),
+            (b"9" * 5000, 0),
+            (b"-" + b"9" * 5000 + b" +0000", 0),
+            (b"1700001000 +" + b"9" * 5000, SECONDS),
         ],
     )
     def test_reads_a_bad_date_in_utc_with_a_warning(self, date: bytes, expected_seconds: int):
@@ -143,7 +151,45 @@ class TestExactGitBehavior:
         )
         assert actor.time.utcoffset() == datetime.timedelta(0)
         assert repr(date) in str(caught[0].message)
-        assert f"Read as {actor.time.isoformat()}." in str(caught[0].message)
+        assert f"Read the date as {actor.time.isoformat()}." in str(caught[0].message)
+
+    @pytest.mark.parametrize("date", [b" 1700001000 +0530", b"1700001000  +0530", b"1700001000+0530",
+                                      b"1700001000 +0530 junk"])
+    def test_a_date_with_wrong_spacing_keeps_its_offset(self, date: bytes):
+        with pytest.warns(GitExactBehaviorWarning, match="Malformed author/committer date"):
+            actor = GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=True)
+        assert actor.time.isoformat() == "2023-11-15T04:00:00+05:30"
+
+    @pytest.mark.parametrize(
+        ("value", "expected_time"),
+        [
+            (b"Ann <a@b>1700001000 +0530", "2023-11-15T04:00:00+05:30"),
+            (b"Ann <a@b>", "1970-01-01T00:00:00+00:00"),
+        ],
+    )
+    def test_the_email_ends_at_its_bracket_without_a_space_after_it(self, value: bytes, expected_time: str):
+        with pytest.raises(GitExitingException, match="No space after the email") as exc_info:
+            GitRawActor.from_commit_bytes(value, exact_git_behavior=False)
+        assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
+        with pytest.warns(GitExactBehaviorWarning, match="No space after the email"):
+            actor = GitRawActor.from_commit_bytes(value, exact_git_behavior=True)
+        assert (actor.name, actor.email, actor.time.isoformat()) == (b"Ann", b"a@b", expected_time)
+
+    def test_each_commit_is_warned_about_at_the_callers_line(self):
+        """
+        Python shows a repeated warning once, so the text must differ between commits with the same bad date.
+        """
+        ident = IDENT + b"1313584730 +051800"
+        content = b"tree " + b"a" * 40 + b"\nauthor " + ident + b"\ncommitter " + ident + b"\n\nmsg\n"
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("default")
+            for commit_hash in (b"1" * 40, b"2" * 40):
+                parse_cat_file_commit_data(commit_hash, content, exact_git_behavior=True)
+        assert [str(warning.message).split(":")[0] for warning in caught] == [
+            f"Out of range author/committer date in {role} of commit {digit * 40}"
+            for digit in "12" for role in ("author", "committer")
+        ]
+        assert {Path(warning.filename) for warning in caught} == {Path(__file__)}
 
     def test_a_good_date_is_read_without_a_warning(self, recwarn):
         actor = GitRawActor.from_commit_bytes(IDENT + b"1700001000 +0530", exact_git_behavior=True)

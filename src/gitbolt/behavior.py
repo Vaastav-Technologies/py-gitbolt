@@ -7,19 +7,25 @@ Switches for how closely gitbolt follows git's own behavior.
 ``GB_EXACT_GIT_UNSAFE_BEHAVE`` is read once, when gitbolt is imported, into ``EXACT_GIT_BEHAVIOR``. It must be set
 before then: changing it later in a running process changes nothing.
 
-By default, gitbolt refuses data that git's fsck refuses, even where git's other commands still read it (such as a
-commit date without a UTC offset), and each refusal explains why. With exact git behavior on, gitbolt reads such data
-as git does, or as closely as Python's types allow, and warns with ``GitExactBehaviorWarning`` instead. It is meant as an
-escape hatch, so that an application can still work with old or damaged history.
+By default, gitbolt refuses data that is malformed or that Python's types can't hold, even where git still reads it (such
+as a commit date without a UTC offset), and each refusal explains why. With exact git behavior on, gitbolt reads as much
+of such data as it can and warns with ``GitExactBehaviorWarning`` instead. It is meant as an escape hatch, so that an
+application can still work with old or damaged history.
 
-Every function that can refuse takes an ``exact_git_behavior`` parameter whose default is ``EXACT_GIT_BEHAVIOR``, so
-a caller (or a test) can choose per call.
+It covers the author and committer of a commit for now. The functions that read them take an ``exact_git_behavior``
+parameter whose default is ``EXACT_GIT_BEHAVIOR``, so a caller (or a test) can choose per call.
 """
 import os
+import warnings
 
 from vt.utils.errors.error_specs import ERR_INVALID_USAGE
 
-from gitbolt.exceptions import GitboltError
+from gitbolt.exceptions import GitboltError, GitExactBehaviorWarning
+
+_PACKAGE_DIR: str = os.path.join(os.path.dirname(__file__), "")
+"""
+The directory of gitbolt's own code, with a trailing separator.
+"""
 
 EXACT_GIT_BEHAVIOR_ENV_VAR = "GB_EXACT_GIT_UNSAFE_BEHAVE"
 """
@@ -84,3 +90,25 @@ EXACT_GIT_BEHAVIOR: bool = parse_exact_git_behavior(os.environ.get(EXACT_GIT_BEH
 Whether gitbolt behaves exactly as git does, read from ``GB_EXACT_GIT_UNSAFE_BEHAVE`` once, when gitbolt is imported.
 Importing gitbolt raises ``GitboltError`` (``ERR_INVALID_USAGE``) when the variable has an invalid value.
 """
+
+
+def warn_exact_git_behavior(message: str) -> None:
+    """
+    Warn that data was read which gitbolt refuses without exact git behavior.
+
+    The warning points at the caller's code, as gitbolt's own code is skipped. Python shows a repeated warning only once
+    for the same text and place, so ``message`` must name the object it is about.
+
+    Examples:
+
+      * The warning is a ``GitExactBehaviorWarning`` with the given message:
+
+        >>> with warnings.catch_warnings(record=True) as _caught:
+        ...     warnings.simplefilter("always")
+        ...     warn_exact_git_behavior("Read the date of commit abc as 1970-01-01.")
+        >>> _caught[0].category.__name__, str(_caught[0].message)
+        ('GitExactBehaviorWarning', 'Read the date of commit abc as 1970-01-01.')
+
+    :param message: what was wrong, where, and how it was read.
+    """
+    warnings.warn(message, GitExactBehaviorWarning, skip_file_prefixes=(_PACKAGE_DIR,))

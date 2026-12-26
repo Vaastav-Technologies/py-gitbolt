@@ -53,6 +53,9 @@ class GitboltError(VTExitingException):
     It carries an ``exit_code`` so that an application can catch it and exit cleanly with that code, without a stack
     trace.
 
+    An invalid environment variable raises it while gitbolt is being imported, when this class can't be imported either.
+    Catch its base class ``VTExitingException`` around the import for that.
+
     Examples:
 
       * raise it with a message and an exit code, from the error that caused it:
@@ -69,9 +72,8 @@ class GitExactBehaviorWarning(UserWarning):
     """
     Warned when gitbolt reads data that it would refuse, because exact git behavior is on.
 
-    Exact git behavior (``GB_EXACT_GIT_UNSAFE_BEHAVE``) makes gitbolt accept what git accepts even where git's own
-    fsck refuses it. The warning says what was accepted and how it was read, so the application knows it is working on
-    such data.
+    Exact git behavior (``GB_EXACT_GIT_UNSAFE_BEHAVE``) makes gitbolt read malformed data instead of refusing it. The
+    warning says what was wrong and how it was read, so the application knows it is working on such data.
     """
 
     pass
