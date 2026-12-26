@@ -9,8 +9,8 @@ before then: changing it later in a running process changes nothing.
 
 By default, gitbolt refuses data that git's fsck refuses, even where git's other commands still read it (such as a
 commit date without a UTC offset), and each refusal explains why. With exact git behavior on, gitbolt reads such data
-the way git does and warns with ``GitExactBehaviorWarning`` instead. It is meant as an escape hatch, so that an
-application in production can get its work done while the data is looked into.
+as git does, or as closely as Python's types allow, and warns with ``GitExactBehaviorWarning`` instead. It is meant as an
+escape hatch, so that an application can still work with old or damaged history.
 
 Every function that can refuse takes an ``exact_git_behavior`` parameter whose default is ``EXACT_GIT_BEHAVIOR``, so
 a caller (or a test) can choose per call.

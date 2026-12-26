@@ -70,7 +70,8 @@ class GitExactBehaviorWarning(UserWarning):
     Warned when gitbolt reads data that it would refuse, because exact git behavior is on.
 
     Exact git behavior (``GB_EXACT_GIT_UNSAFE_BEHAVE``) makes gitbolt accept what git accepts even where git's own
-    fsck refuses it. The warning says what was accepted, so the application knows it is working on such data.
+    fsck refuses it. The warning says what was accepted and how it was read, so the application knows it is working on
+    such data.
     """
 
     pass

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
 
-from gitbolt.exceptions import GitExitingException
+from gitbolt.exceptions import GitExactBehaviorWarning, GitExitingException
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
 from gitbolt.subprocess.utils.models import GitRawActor
 from gitbolt.subprocess.utils.session import cat_file_commit_data
@@ -94,8 +94,8 @@ class TestGitRawActorTime:
         ],
     )
     def test_refuses_a_malformed_date(self, date: bytes):
-        with pytest.raises(GitExitingException, match="Malformed author/committer date") as exc_info:
-            GitRawActor.from_commit_bytes(IDENT + date)
+        with pytest.raises(GitExitingException, match="Malformed author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1") as exc_info:
+            GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=False)
         assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
 
     @pytest.mark.parametrize(
@@ -110,9 +110,66 @@ class TestGitRawActorTime:
         ],
     )
     def test_refuses_an_out_of_range_date(self, date: bytes):
-        with pytest.raises(GitExitingException, match="Out of range author/committer date") as exc_info:
-            GitRawActor.from_commit_bytes(IDENT + date)
+        with pytest.raises(GitExitingException, match="Out of range author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1") as exc_info:
+            GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=False)
         assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
+
+
+class TestExactGitBehavior:
+    """
+    With exact git behavior, a bad date is read with a warning instead of being refused.
+    """
+
+    @pytest.mark.parametrize(
+        ("date", "expected_seconds"),
+        [
+            (b"1313584730 +051800", 1313584730),
+            (b"1700001000 +2400", SECONDS),
+            (b"1700001000", SECONDS),
+            (b"1700001000 0530", SECONDS),
+            (b"1700001000 UTC", SECONDS),
+            (b"-100 +0000", -100),
+            (b"", 0),
+            (b"17000010x0 +0530", 0),
+            (b"99999999999999999999 +0000", 0),
+            (b"253402300800 +0000", 0),
+        ],
+    )
+    def test_reads_a_bad_date_in_utc_with_a_warning(self, date: bytes, expected_seconds: int):
+        with pytest.warns(GitExactBehaviorWarning) as caught:
+            actor = GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=True)
+        assert actor.time == datetime.datetime.fromtimestamp(0, datetime.UTC) + datetime.timedelta(
+            seconds=expected_seconds
+        )
+        assert actor.time.utcoffset() == datetime.timedelta(0)
+        assert repr(date) in str(caught[0].message)
+        assert f"Read as {actor.time.isoformat()}." in str(caught[0].message)
+
+    def test_a_good_date_is_read_without_a_warning(self, recwarn):
+        actor = GitRawActor.from_commit_bytes(IDENT + b"1700001000 +0530", exact_git_behavior=True)
+        assert actor.time.isoformat() == "2023-11-15T04:00:00+05:30"
+        assert not recwarn.list
+
+    def test_the_rest_of_the_commit_is_read(self, repo_local: Path):
+        """
+        A commit with an impossible offset, as in the history of ``psf/requests``, is refused unless exact git behavior
+        is on.
+        """
+        git = SimpleGitCommand(repo_local)
+        run = git.subcmd_unchecked().run
+        tree = run(["write-tree"]).stdout.strip()
+        ident = b"Ann Author <ann@example.com> 1313584730 +051800"
+        content = b"tree " + tree + b"\nauthor " + ident + b"\ncommitter " + ident + b"\n\nmsg\n"
+        commit_hash = run(["hash-object", "-t", "commit", "-w", "--literally", "--stdin"], _input=content).stdout.strip()
+        with git.session(cat_file=["cat-file", "--batch"]) as ses:
+            with pytest.raises(GitExitingException, match="Out of range author/committer date"):
+                cat_file_commit_data(ses.commands.cat_file, commit_hash, exact_git_behavior=False)
+            with pytest.warns(GitExactBehaviorWarning) as caught:
+                commit = cat_file_commit_data(ses.commands.cat_file, commit_hash, exact_git_behavior=True)
+        assert len(caught) == 2  # the author's date and the committer's
+        assert commit.tree_hash == tree
+        assert commit.message == b"msg\n"
+        assert commit.author.time.timestamp() == commit.committer.time.timestamp() == 1313584730
 
 
 class TestGitRawActorRoundTrip:

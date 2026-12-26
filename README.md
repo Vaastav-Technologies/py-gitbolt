@@ -428,6 +428,27 @@ whole environment. `envs={}` runs git with an empty environment.
 
 ---
 
+## 🛟 Exact Git Behavior (escape hatch)
+
+git still reads some broken data that other tools or old versions wrote, though `git fsck` reports it. By default gitbolt refuses such data with a `GitExitingException`, so that nothing is silently wrong. The error says what is broken.
+
+To work with such data anyway, for example to migrate an old repository, set this environment variable before your application starts:
+
+```shell
+export GB_EXACT_GIT_UNSAFE_BEHAVE=1
+```
+
+gitbolt then reads the data and warns with a `GitExactBehaviorWarning` each time, which says how it was read. It covers the dates of a commit's author and committer:
+
+* A date with a missing, malformed or impossible UTC offset (e.g. `+051800`) keeps its instant, in UTC.
+* A date that can't be read at all is 1970-01-01, as in git.
+
+The original offset is lost in both cases, so a commit that is recreated from such a date gets another hash.
+
+* `1`, `true`, `yes` and `on` (in any case) turn it on. An empty value, `0`, `false`, `no` and `off` leave it off. Any other value fails the import of gitbolt with a `GitboltError`.
+* It is read once, when gitbolt is imported, into `gitbolt.EXACT_GIT_BEHAVIOR`.
+* `cat_file_commit_data()` also takes an `exact_git_behavior` argument, to choose per call.
+
 ## 🔍 Transparent by Default
 
 Output of git commands is returned as-is. No transformations unless explicitly requested.
