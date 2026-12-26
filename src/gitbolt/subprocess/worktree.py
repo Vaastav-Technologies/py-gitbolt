@@ -215,7 +215,7 @@ class WorktreeCLIArgsBuilder(abc.ABC):
         return handle_bool_opt(force, "force")
 
     def _handle_reforce_option(self, reforce: bool | Unset) -> str | Unset:
-        return self._handle_force_option(reforce)
+        return UNSET if reforce is False else self._handle_force_option(reforce)
 
     def _handle_relative_paths_option(self, relative_paths: bool | Unset) -> str | Unset:
         return handle_bool_opt(relative_paths, "relative-paths")
