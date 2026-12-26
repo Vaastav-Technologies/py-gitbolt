@@ -452,9 +452,13 @@ class IndividuallyOverridableACAB(AddCLIArgsBuilder):
         ['--pathspec-from-file=a-file.txt']
         >>> IndividuallyOverridableACAB().pathspec_from_file_arg('-')
         ['--pathspec-from-file=-']
+        >>> IndividuallyOverridableACAB().pathspec_from_file_arg(Path('-'))
+        ['--pathspec-from-file=./-']
         """
         if pathspec_from_file is None:
             return []
+        if pathspec_from_file == Path("-"):
+            return ["--pathspec-from-file=./-"]
         return [f"--pathspec-from-file={str(pathspec_from_file)}"]
 
     def pathspec_arg(self, *pathspecs: str | None) -> list[str]:
