@@ -46,6 +46,9 @@ class TestGitRawActorTime:
             (b"+1400", datetime.timedelta(hours=14)),
             (b"-1200", -datetime.timedelta(hours=12)),
             (b"+0575", datetime.timedelta(hours=6, minutes=15)),
+            (b"+530", datetime.timedelta(hours=5, minutes=30)),
+            (b"-5", -datetime.timedelta(minutes=5)),
+            (b"+2359", datetime.timedelta(hours=23, minutes=59)),
         ],
     )
     def test_keeps_instant_and_offset(self, offset: bytes, expected_offset: datetime.timedelta):
@@ -61,6 +64,13 @@ class TestGitRawActorTime:
         actor = GitRawActor.from_commit_bytes(IDENT + b"0 +0000")
         assert actor.time == datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
 
+    def test_far_future(self):
+        """
+        The range is that of ``datetime`` on every platform, although Windows can't convert times after the year 3000.
+        """
+        actor = GitRawActor.from_commit_bytes(IDENT + b"48283776000 +0530")
+        assert actor.time == datetime.datetime(3500, 1, 20, tzinfo=datetime.UTC)
+
     def test_name_and_email_are_kept(self):
         actor = GitRawActor.from_commit_bytes(b"Ann Q. Author <ann@example.com> 1700001000 +0530")
         assert actor.name == b"Ann Q. Author"
@@ -73,9 +83,8 @@ class TestGitRawActorTime:
             b"",
             b"+0530",
             b"1700001000 0530",
-            b"1700001000 +530",
             b"1700001000 +05:30",
-            b"1700001000 +05300",
+            b"1700001000 +",
             b"1700001000  +0530",
             b"1700001000 +0530 ",
             b"1700001000 +0530\n",
@@ -94,6 +103,9 @@ class TestGitRawActorTime:
         [
             b"1700001000 +2400",
             b"1700001000 -9999",
+            b"1313584730 +051800",
+            b"1700001000 +99999999999999999999",
+            b"253402300800 +0000",
             b"99999999999999999999 +0000",
         ],
     )

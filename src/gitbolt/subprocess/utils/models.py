@@ -12,11 +12,18 @@ from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
 
 from gitbolt.exceptions import GitExitingException
 
-_GIT_DATE_PATTERN: re.Pattern[bytes] = re.compile(rb"(?P<seconds>\d+) (?P<sign>[+-])(?P<hours>\d\d)(?P<minutes>\d\d)")
+_GIT_DATE_PATTERN: re.Pattern[bytes] = re.compile(rb"(?P<seconds>\d+) (?P<sign>[+-])(?P<offset>\d+)")
 """
 The date of an author/committer line in a commit object: Unix seconds, a space, then the offset from UTC as:
 
 ``+HHMM`` or ``-HHMM``
+
+git reads the offset as a number, so it may have fewer or more digits: ``+530`` is ``+0530``.
+"""
+
+_EPOCH: datetime.datetime = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
+"""
+The instant that Unix seconds count from.
 """
 
 
@@ -106,7 +113,8 @@ def _parse_git_date(time_bytes: bytes) -> datetime.datetime:
     Get the instant and offset of a commit object's author/committer date: ``<unix-seconds> <+|-HHMM>``.
 
     The Unix seconds give the instant and the offset gives the time zone, so the result doesn't depend on the
-    machine's time zone. The offset's minutes add to its hours as git adds them (``+0575`` is 6 hours 15 minutes).
+    machine's time zone. The offset is read as git reads it: as a number whose last two digits are the minutes. They add
+    to the hours (``+0575`` is 6 hours 15 minutes).
 
     Examples:
 
@@ -125,6 +133,11 @@ def _parse_git_date(time_bytes: bytes) -> datetime.datetime:
 
         >>> _parse_git_date(b"1700001000 +0000").utcoffset()
         datetime.timedelta(0)
+
+      * An offset with fewer digits is read as git reads it:
+
+        >>> _parse_git_date(b"1700001000 +530").utcoffset()
+        datetime.timedelta(seconds=19800)
 
       * An offset without its sign is refused:
 
@@ -148,12 +161,14 @@ def _parse_git_date(time_bytes: bytes) -> datetime.datetime:
         raise GitExitingException(f"Malformed author/committer date: {time_bytes!r}",
                                   exit_code=ERR_DATA_FORMAT_ERR) from ValueError(time_bytes)
     sign = -1 if date_match["sign"] == b"-" else 1
-    offset = sign * datetime.timedelta(hours=int(date_match["hours"]), minutes=int(date_match["minutes"]))
+    hours, minutes = divmod(int(date_match["offset"]), 100)
     try:
-        # With a tz, fromtimestamp() converts the instant into that tz and never uses the machine's time zone.
-        return datetime.datetime.fromtimestamp(int(date_match["seconds"]), tz=datetime.timezone(offset))
-    except (ValueError, OverflowError, OSError) as e:
-        # ValueError: an offset of a day or more. OverflowError/OSError: an instant the platform can't convert.
+        offset = sign * datetime.timedelta(hours=hours, minutes=minutes)
+        # Not fromtimestamp(), as its range depends on the platform: Windows refuses years after 3000.
+        instant = _EPOCH + datetime.timedelta(seconds=int(date_match["seconds"]))
+        return instant.astimezone(datetime.timezone(offset))
+    except (ValueError, OverflowError) as e:
+        # ValueError: an offset of a day or more. OverflowError: a number or an instant too large for datetime.
         raise GitExitingException(f"Out of range author/committer date: {time_bytes!r}",
                                   exit_code=ERR_DATA_FORMAT_ERR) from e
 
