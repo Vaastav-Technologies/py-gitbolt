@@ -17,6 +17,23 @@ from gitbolt.subprocess.utils.main_cmd import (
 )
 
 
+
+def test_the_options_with_a_value_are_those_of_git():
+    """
+    git 2.53.0's ``handle_options()`` takes the next argument as the value of exactly these main options.
+    """
+    assert GIT_MAIN_OPTS_WITH_VALUE == {
+        "-C",
+        "-c",
+        "--config-env",
+        "--git-dir",
+        "--work-tree",
+        "--namespace",
+        "--attr-source",
+        "--shallow-file",
+    }
+
+
 class TestCleaning:
     @pytest.mark.parametrize(
         "opts, cleaned",

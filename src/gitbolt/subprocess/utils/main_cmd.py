@@ -11,6 +11,12 @@ from typing import Any
 
 from vt.utils.commons.commons.core_py import is_unset, not_none_not_unset, Unset
 
+from gitbolt.subprocess.constants import (
+    GIT_MAIN_OPT_CLI_NAMES,
+    GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS,
+    GIT_MAIN_OPT_SHALLOW_FILE,
+)
+
 
 def git_main_cmd_repeating_flag_args(
     val: Sequence[Path] | Unset | None, cmd_flag: str
@@ -180,16 +186,7 @@ def git_main_cmd_pair_flag_args(val: Any, cmd_flag: str) -> list[str]:
 
 
 GIT_MAIN_OPTS_WITH_VALUE: frozenset[str] = frozenset(
-    {
-        "-C",
-        "-c",
-        "--config-env",
-        "--git-dir",
-        "--work-tree",
-        "--namespace",
-        "--attr-source",
-        "--shallow-file",
-    }
+    {GIT_MAIN_OPT_CLI_NAMES[field] for field in GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS} | {GIT_MAIN_OPT_SHALLOW_FILE}
 )
 """
 The main git options that take their value as the next argument, as git 2.53.0's ``handle_options()`` (``git.c``)
@@ -243,7 +240,7 @@ def git_main_opts_cap_c_indices(main_opts: Sequence[str]) -> list[int]:
     while i < len(main_opts):
         opt = main_opts[i]
         has_value = i + 1 < len(main_opts)
-        if opt == "-C" and has_value:
+        if opt == GIT_MAIN_OPT_CLI_NAMES["C"] and has_value:
             indices.append(i)
         i += 2 if opt in GIT_MAIN_OPTS_WITH_VALUE else 1
     return indices
