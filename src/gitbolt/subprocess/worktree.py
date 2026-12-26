@@ -55,6 +55,49 @@ def build_non_none_list(*vals: str | Unset | Iterable[str] | None) -> list[str]:
     return ret_list
 
 
+def format_expiry_date(date: datetime) -> str:
+    """
+    Write a datetime so that git reads exactly that time from it: as the seconds since 1970.
+
+    Git guesses what other forms mean. It reads ``05/03/2026`` as 3 May, and an ISO 8601 date before 1970 or from 2100
+    on as a wholly different one, without an error.
+
+    Examples:
+
+      * The time is the same in every timezone:
+
+        >>> from datetime import timedelta, timezone
+        >>> format_expiry_date(datetime(2026, 3, 5, 10, tzinfo=timezone.utc))
+        '@1772704800 +0000'
+        >>> format_expiry_date(datetime(2026, 3, 5, 15, 30, tzinfo=timezone(timedelta(hours=5, minutes=30))))
+        '@1772704800 +0000'
+
+      * A datetime without a timezone is in local time:
+
+        >>> _naive = datetime(2026, 3, 5, 10)
+        >>> assert format_expiry_date(_naive) == format_expiry_date(_naive.astimezone())
+
+      * A time before 1970 is refused, as git has no way to hold it:
+
+        >>> format_expiry_date(datetime(1969, 12, 31, tzinfo=timezone.utc))
+        Traceback (most recent call last):
+        ValueError: 1969-12-31 00:00:00+00:00 is out of range for an expiry date.
+
+    :param date: the time to write. Fractions of a second are dropped, as git counts in whole seconds.
+    :returns: the time in the form ``@<seconds since 1970> +0000``.
+    :raises ValueError: when ``date`` is before 1970, or has no timezone and is too early or too late for the system to
+        convert from local time.
+    """
+    message = f"{date} is out of range for an expiry date."
+    try:
+        seconds = int(date.replace(microsecond=0).timestamp())
+    except (OSError, OverflowError, ValueError) as e:  # the range of local times depends on the system
+        raise ValueError(message) from e
+    if seconds < 0:
+        raise ValueError(message)
+    return f"@{seconds} +0000"
+
+
 def handle_bool_opt(arg: bool | Unset, opt_str: str) -> str | Unset:
     """
     Examples:
@@ -230,7 +273,7 @@ class WorktreeCLIArgsBuilder(abc.ABC):
         if expire is False:
             return [f"--no-{expire_str}"]
         elif isinstance(expire, datetime):
-            return [f"--{expire_str}", expire.strftime("%d/%m/%Y, %H:%M:%S")]
+            return [f"--{expire_str}", format_expiry_date(expire)]
         elif isinstance(expire, int):
             return [f"--{expire_str}", str(expire)]
         else:
