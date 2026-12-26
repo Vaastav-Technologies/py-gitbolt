@@ -56,6 +56,10 @@ when in doubt.
 - **Check validity against git's source code**, not only its documentation. For now, git 2.53.0
   (<https://github.com/git/git/tree/v2.53.0>). A command's options and their checks are mostly in
   `builtin/<cmd-name>.c`. Base each signature and overload on what that version accepts and refuses.
+- **Broken data is refused by default (strict), and read with a warning in lenient mode** (`GB_LENIENT`, or
+  `lenient=True` per call). Strict mode may refuse data that git still reads, but only data that is malformed or that
+  Python can't hold. All other data is read in both modes. Use this switch (`gitbolt.behavior`) wherever refusing would
+  block work on old repositories. The warning names the object and says how it was read.
 - **New commands return typed models** with named fields, not git's raw text output, so that every backend can
   produce them. Existing commands that return `str` keep doing so for now.
 
