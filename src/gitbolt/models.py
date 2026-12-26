@@ -35,6 +35,9 @@ class GitOpts(TypedDict, total=False):
     Run as if git was started in the specified path(s) instead of the current working directory.
     Can be specified multiple times.
 
+    The paths apply one after another, starting from the directory of the ``Git``: ``C=[Path("in"), Path("inner")]`` runs
+    in its ``in/inner``. As in git, each path must exist, also for a command that doesn't need a directory.
+
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt--Cltpathgt>`_.
     """
 

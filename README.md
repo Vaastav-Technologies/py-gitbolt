@@ -73,7 +73,7 @@ Type-checking ensures runtime safety.
 
 `git hash-object` supports taking multiple files and outputs a hash per file. But in practice, it's most often used to write a single file to the Git object database and return its hash. To match this real-world usage, Gitbolt offers a more ergonomic method that accepts one file and returns one hash — while still giving you the flexibility to access the full range of `git hash-object` capabilities when needed.
 
-Hashing a path or stdin does **not** require a repository. Writing objects (`-w`) does. So `hash_object_subcmd()` works in the current directory, and `writing_hash_object_subcmd()` in the directory given to `get_git()`. This decides where relative paths are looked up, and which repository's object format (e.g. SHA-256) the hashes follow.
+Hashing a path or stdin does **not** require a repository. Writing objects (`-w`) does. Relative paths are looked up in the directory given to `get_git()`, and the hashes follow the object format (e.g. SHA-256) of its repository.
 
 ```python
 from pathlib import Path
@@ -277,6 +277,8 @@ from gitbolt.subprocess.impl.simple import SimpleGitCommand
 git = SimpleGitCommand()
 git = git.git_opts_override(no_replace_objects=True, git_dir=Path(), paginate=True)
 ```
+
+The `C` option (`git -C`) works as in git: `C=[Path('in'), Path('inner')]` runs a command in `in/inner` of the directory given to `get_git()`.
 
 #### 🪢 Chain multiple option overrides fluently
 

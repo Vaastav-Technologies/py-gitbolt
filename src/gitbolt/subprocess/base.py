@@ -358,6 +358,12 @@ class GitCommand(Git, ABC):
         exec_path_str = "--exec-path"
         return self._get_path(exec_path_str)
 
+    def _start_dir(self) -> Path | None:
+        """
+        Get the directory that git starts in for the commands without a ``root_dir``: ``None`` is the current one.
+        """
+        return None
+
     def _get_path(self, path_opt_str: str) -> Path:
         main_opts = self.build_main_cmd_args()
         main_opts.append(path_opt_str)
@@ -369,6 +375,7 @@ class GitCommand(Git, ABC):
             encoding=GIT_ENCODING,
             errors=GIT_ENCODING_ERRORS,
             capture_output=True,
+            cwd=self._start_dir(),
             env=self.build_git_envs(),
         ).stdout.strip()
         return Path(_path_str)
@@ -1133,7 +1140,7 @@ class HashObjectCommand(HashObject, GitSubcmdCommand, Protocol):
         return run_in_tmpdir(tmpdir, hash_in)
 
     def _hash_object_cwd(self) -> Path | None:
-        return None
+        return self.git._start_dir()
 
     @override
     @abstractmethod

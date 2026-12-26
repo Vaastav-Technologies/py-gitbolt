@@ -50,7 +50,9 @@ when in doubt.
   `RootDirOp` only if it can't do its job without a root directory:
   - `Version` isn't one, as git's version doesn't depend on a directory.
   - `HashObject` isn't one, as it only hashes, which needs no repository. `WritingHashObject` is one, as it writes into
-    a repository. Their docs say how they differ (#37).
+    a repository.
+  - Every command still starts in the directory of the `Git`, as git does with `-C`, whether or not it is a `RootDirOp`
+    (#37, #144).
 - **Check validity against git's source code**, not only its documentation. For now, git 2.53.0
   (<https://github.com/git/git/tree/v2.53.0>). A command's options and their checks are mostly in
   `builtin/<cmd-name>.c`. Base each signature and overload on what that version accepts and refuses.
