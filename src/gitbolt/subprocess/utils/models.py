@@ -6,43 +6,90 @@ Models useful for session utilities.
 """
 import dataclasses
 import datetime
+import re
+
+from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
+
+from gitbolt.exceptions import GitExitingException
+
+_GIT_DATE_PATTERN: re.Pattern[bytes] = re.compile(rb"(?P<seconds>\d+) (?P<sign>[+-])(?P<hours>\d\d)(?P<minutes>\d\d)")
+"""
+The date of an author/committer line in a commit object: Unix seconds, a space, then the offset from UTC as:
+
+``+HHMM`` or ``-HHMM``
+"""
 
 
 @dataclasses.dataclass
 class GitRawActor:
+    """
+    The author or committer of a commit, as stored in the commit object.
+    """
+
     name: bytes
+    """
+    The stored name.
+    """
+
     email: bytes
+    """
+    The stored email, without its enclosing ``<`` and ``>``.
+    """
+
     time: datetime.datetime
+    """
+    The stored instant in the stored offset, as an aware ``datetime``: its ``timestamp()`` is the stored Unix time and
+    its ``utcoffset()`` is the stored offset, on every machine whatever its time zone.
+    """
 
     @classmethod
     def from_commit_bytes(cls, commit_bytes: bytes, email_start_pattern: bytes = b" <",
                           email_end_pattern: bytes = b"> ") -> "GitRawActor":
         """
-        Obtain ``Actor`` object from the author/committer bytes.
+        Parse the author/committer value of a commit object into its name, email and time.
+
+        The value is what follows ``author`` or ``committer`` and a space on its commit object line:
+        ``<name> <<email>> <unix-seconds> <+|-HHMM>``. The time keeps both the stored instant and the stored offset
+        from UTC, so it reads the same on every machine, whatever its time zone.
+
+        A ``-0000`` offset reads as ``+0000``, as ``datetime`` can't tell the two apart.
 
         Examples:
 
-        Simple timestamp without timezone:
+          * The time is the stored instant, in the stored offset:
 
-        >>> _ss_actor1 = GitRawActor.from_commit_bytes(b"Suhas <sss@ss.ss> 1780211249")
-        >>> assert _ss_actor1.name == b"Suhas"
-        >>> assert _ss_actor1.email == b"sss@ss.ss"
-        >>> assert _ss_actor1.time.timestamp() == 1780211249.0
+            >>> _actor = GitRawActor.from_commit_bytes(b"Suhas Srivastava <sss@vaastav.tech> 1700001000 +0530")
+            >>> _actor.name
+            b'Suhas Srivastava'
+            >>> _actor.email
+            b'sss@vaastav.tech'
+            >>> _actor.time.timestamp()
+            1700001000.0
+            >>> _actor.time.isoformat()
+            '2023-11-15T04:00:00+05:30'
 
-        Simple timestamp with timezone:
+          * A UTC time stays in UTC, whatever the machine's time zone:
 
-        >>> _ss_actor2 = GitRawActor.from_commit_bytes(b"Suhas Srivastava <sss@vaastav.tech> 1780211249 +0530")
-        >>> assert _ss_actor2.name == b"Suhas Srivastava"
-        >>> assert _ss_actor2.email == b"sss@vaastav.tech"
+            >>> GitRawActor.from_commit_bytes(b"Ann Author <ann@example.com> 1700001000 +0000").time.isoformat()
+            '2023-11-14T22:30:00+00:00'
 
-        # failing timezone test >>> assert _ss_actor2.time.timestamp() == 1780211249.0
+          * A negative offset is west of UTC:
 
-        :param commit_bytes: author/committer information in bytes form.
-        :param email_start_pattern: email spearates name and timestamp. Thus is required as a separator.
-            Marks email beginning.
-        :param email_end_pattern: email spearates name and timestamp. Thus is required as a separator.
-            Marks email ending.
-        :returns: ``Actor`` object with all the parsed and set values.
+            >>> GitRawActor.from_commit_bytes(b"Ann Author <ann@example.com> 1700001000 -0700").time.isoformat()
+            '2023-11-14T15:30:00-07:00'
+
+          * A date without an offset is refused, as git treats it as a bad date:
+
+            >>> GitRawActor.from_commit_bytes(b"Suhas <sss@ss.ss> 1780211249")
+            Traceback (most recent call last):
+            gitbolt.exceptions.GitExitingException: ValueError: Malformed author/committer date: b'1780211249'
+
+        :param commit_bytes: author/committer value of a commit object.
+        :param email_start_pattern: bytes that separate the name from the email. Marks the email's beginning.
+        :param email_end_pattern: bytes that separate the email from the date. Marks the email's ending.
+        :returns: the parsed name, email and time.
+        :raises GitExitingException: with the ``ERR_DATA_FORMAT_ERR`` exit code, when the date isn't
+            ``<unix-seconds> <+|-HHMM>``, or when its instant or offset is out of the range ``datetime`` can hold.
         """
         email_pattern_start_index = commit_bytes.find(email_start_pattern)
         email_pattern_end_index = commit_bytes.rfind(email_end_pattern)
@@ -50,12 +97,65 @@ class GitRawActor:
         email_end_index = email_pattern_end_index
         name = commit_bytes[:email_pattern_start_index]
         email = commit_bytes[email_start_index:email_end_index]
-        # TODO: handle timezone correctly
         time_bytes = commit_bytes[email_end_index+len(email_end_pattern):]
-        time_main, time_zone = time_bytes.split() if b" " in time_bytes else (time_bytes, b"")
-        date_time_for_iso_str = datetime.datetime.fromtimestamp(int(time_main))
-        date_time = datetime.datetime.fromisoformat(f"{date_time_for_iso_str.date()}T{date_time_for_iso_str.time()}{time_zone.decode()}")
-        return GitRawActor(name, email, date_time)
+        return GitRawActor(name, email, _parse_git_date(time_bytes))
+
+
+def _parse_git_date(time_bytes: bytes) -> datetime.datetime:
+    """
+    Get the instant and offset of a commit object's author/committer date: ``<unix-seconds> <+|-HHMM>``.
+
+    The Unix seconds give the instant and the offset gives the time zone, so the result doesn't depend on the
+    machine's time zone. The offset's minutes add to its hours as git adds them (``+0575`` is 6 hours 15 minutes).
+
+    Examples:
+
+      * The instant stays the same and the offset is the stored one:
+
+        >>> _1_parse_git_date = _parse_git_date(b"1700001000 +0530")
+        >>> _1_parse_git_date.timestamp(), _1_parse_git_date.utcoffset()
+        (1700001000.0, datetime.timedelta(seconds=19800))
+
+      * ``-0000`` reads as UTC:
+
+        >>> _parse_git_date(b"1700001000 -0000").utcoffset()
+        datetime.timedelta(0)
+
+      * ``+0000`` reads as UTC:
+
+        >>> _parse_git_date(b"1700001000 +0000").utcoffset()
+        datetime.timedelta(0)
+
+      * An offset without its sign is refused:
+
+        >>> _parse_git_date(b"1700001000 0530")
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitExitingException: ValueError: Malformed author/committer date: b'1700001000 0530'
+
+      * An offset of a day or more is refused, as ``datetime`` can't hold it:
+
+        >>> _parse_git_date(b"1700001000 +2400")
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitExitingException: ValueError: Out of range author/committer date: b'1700001000 +2400'
+
+    :param time_bytes: the date, as stored after the email on an author/committer line.
+    :returns: an aware ``datetime`` of the stored instant in the stored offset.
+    :raises GitExitingException: with the ``ERR_DATA_FORMAT_ERR`` exit code, when ``time_bytes`` isn't
+        ``<unix-seconds> <+|-HHMM>``, or when its instant or offset is out of the range ``datetime`` can hold.
+    """
+    date_match = _GIT_DATE_PATTERN.fullmatch(time_bytes)
+    if date_match is None:
+        raise GitExitingException(f"Malformed author/committer date: {time_bytes!r}",
+                                  exit_code=ERR_DATA_FORMAT_ERR) from ValueError(time_bytes)
+    sign = -1 if date_match["sign"] == b"-" else 1
+    offset = sign * datetime.timedelta(hours=int(date_match["hours"]), minutes=int(date_match["minutes"]))
+    try:
+        # With a tz, fromtimestamp() converts the instant into that tz and never uses the machine's time zone.
+        return datetime.datetime.fromtimestamp(int(date_match["seconds"]), tz=datetime.timezone(offset))
+    except (ValueError, OverflowError, OSError) as e:
+        # ValueError: an offset of a day or more. OverflowError/OSError: an instant the platform can't convert.
+        raise GitExitingException(f"Out of range author/committer date: {time_bytes!r}",
+                                  exit_code=ERR_DATA_FORMAT_ERR) from e
 
 
 @dataclasses.dataclass
