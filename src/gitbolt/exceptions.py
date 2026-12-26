@@ -44,3 +44,36 @@ class GitExitingException(GitException, VTExitingException):
     """
 
     pass
+
+
+class GitboltError(VTExitingException):
+    """
+    Raised when gitbolt itself is misused or misconfigured, as opposed to git failing.
+
+    It carries an ``exit_code`` so that an application can catch it and exit cleanly with that code, without a stack
+    trace.
+
+    An invalid environment variable raises it while gitbolt is being imported, when this class can't be imported either.
+    Catch its base class ``VTExitingException`` around the import for that.
+
+    Examples:
+
+      * raise it with a message and an exit code, from the error that caused it:
+
+        >>> raise GitboltError('bad config.', exit_code=64) from ValueError('x')
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitboltError: ValueError: bad config.
+    """
+
+    pass
+
+
+class GitLenientWarning(UserWarning):
+    """
+    Warned when gitbolt reads data that it would refuse, because lenient mode is on.
+
+    Lenient mode (``GB_LENIENT``) makes gitbolt read broken data instead of refusing it. The warning says what was wrong
+    and how it was read, so the application knows it is working on such data.
+    """
+
+    pass

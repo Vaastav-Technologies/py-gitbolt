@@ -428,6 +428,28 @@ whole environment. `envs={}` runs git with an empty environment.
 
 ---
 
+## 🛟 Lenient Mode for Old Repositories
+
+Old repositories can have broken data that git still reads, such as a commit date without a UTC offset. By default gitbolt refuses such data with a `GitExitingException`, so that nothing is silently wrong. The error says what is broken and in which commit.
+
+To work with such data anyway, for example to migrate an old repository, turn on lenient mode. Set this environment variable before your application starts:
+
+```shell
+export GB_LENIENT=1
+```
+
+gitbolt then reads the data and warns with a `GitLenientWarning`, which names the commit and says how it was read. It covers the dates of a commit's author and committer:
+
+* A date with a missing or impossible UTC offset (e.g. `+051800`) keeps its instant, in UTC. This keeps more than `git show`, which shows 1970-01-01 when the offset is missing.
+* A date whose instant can't be read, or that is beyond the year 9999, is 1970-01-01.
+* A date with only its spacing wrong is read in full.
+
+A commit that is recreated from such a date gets another hash, as the date isn't stored the same way.
+
+* `1`, `true`, `yes` and `on` (in any case) turn it on. An empty value, `0`, `false`, `no` and `off` leave it off. Any other value fails the import of gitbolt with a `GitboltError`. To catch that, catch its base class `VTExitingException` around the import.
+* It is read once, when gitbolt is imported, into `gitbolt.LENIENT`.
+* `cat_file_commit_data()` also takes a `lenient` argument, to choose per call.
+
 ## 🔍 Transparent by Default
 
 Output of git commands is returned as-is. No transformations unless explicitly requested.
