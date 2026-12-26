@@ -9,12 +9,13 @@ from pathlib import Path
 import pytest
 from vt.utils.commons.commons.core_py import UNSET, Unset
 
+from gitbolt.subprocess.constants import WORKTREE_CMD, WORKTREE_UNLOCK_CMD
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 
 
 def test_unlock_uses_unlock_subcommand():
     args = WorktreeCLIArgsBuilder().build_unlock_cli_args(Path("linked tree"))
-    assert args == ["worktree", "unlock", "linked tree"]
+    assert args == [WORKTREE_CMD, WORKTREE_UNLOCK_CMD, "linked tree"]
 
 
 def test_prune_uses_default_expiry_when_unset():
