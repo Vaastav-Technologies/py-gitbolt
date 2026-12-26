@@ -48,6 +48,7 @@ from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars
 from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
+from gitbolt.subprocess.constants import GIT_MAIN_OPT_CLI_NAMES
 from gitbolt.subprocess.constants import GIT_CMD, GIT_ENCODING, GIT_ENCODING_ERRORS, VERSION_CMD, LS_TREE_CMD, ADD_CMD, HASH_OBJECT_CMD, WORKTREE_CMD, WORKTREE_ADD_CMD
 from gitbolt.subprocess.utils.session import _close_session_popen
 
@@ -184,7 +185,7 @@ class GitCommand(Git, ABC):
     def _main_cmd_cap_c_args(self) -> list[str]:
         val = self._main_cmd_opts.get("C")
         if not_none_not_unset(val):
-            return [item for path in val for item in ["-C", str(path)]]
+            return [item for path in val for item in [GIT_MAIN_OPT_CLI_NAMES["C"], str(path)]]
         return []
 
     def _main_cmd_small_c_args(self) -> list[str]:
@@ -195,11 +196,11 @@ class GitCommand(Git, ABC):
                 if is_unset(v):
                     continue  # explicitly skip unset keys
                 if v is True or v is None:  # treat None as True
-                    args += ["-c", k]
+                    args += [GIT_MAIN_OPT_CLI_NAMES["c"], k]
                 elif v is False:
-                    args += ["-c", f"{k}="]
+                    args += [GIT_MAIN_OPT_CLI_NAMES["c"], f"{k}="]
                 else:
-                    args += ["-c", f"{k}={v}"]
+                    args += [GIT_MAIN_OPT_CLI_NAMES["c"], f"{k}={v}"]
             return args
         return []
 
@@ -207,99 +208,99 @@ class GitCommand(Git, ABC):
         val = self._main_cmd_opts.get("config_env")
         if not_none_not_unset(val):
             return [
-                item for k, v in val.items() for item in ["--config-env", f"{k}={v}"]
+                item for k, v in val.items() for item in [GIT_MAIN_OPT_CLI_NAMES["config_env"], f"{k}={v}"]
             ]
         return []
 
     def _main_cmd_exec_path_args(self) -> list[str]:
         val = self._main_cmd_opts.get("exec_path")
         if not_none_not_unset(val):
-            return [f"--exec-path={val}"]
+            return [f"{GIT_MAIN_OPT_CLI_NAMES['exec_path']}={val}"]
         return []
 
     def _main_cmd_paginate_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("paginate"), "--paginate"
+            self._main_cmd_opts.get("paginate"), GIT_MAIN_OPT_CLI_NAMES["paginate"]
         )
 
     def _main_cmd_no_pager_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("no_pager"), "--no-pager"
+            self._main_cmd_opts.get("no_pager"), GIT_MAIN_OPT_CLI_NAMES["no_pager"]
         )
 
     def _main_cmd_git_dir_args(self) -> list[str]:
         val = self._main_cmd_opts.get("git_dir")
         if not_none_not_unset(val):
-            return ["--git-dir", str(val)]
+            return [GIT_MAIN_OPT_CLI_NAMES["git_dir"], str(val)]
         return []
 
     def _main_cmd_work_tree_args(self) -> list[str]:
         val = self._main_cmd_opts.get("work_tree")
         if not_none_not_unset(val):
-            return ["--work-tree", str(val)]
+            return [GIT_MAIN_OPT_CLI_NAMES["work_tree"], str(val)]
         return []
 
     def _main_cmd_namespace_args(self) -> list[str]:
         val = self._main_cmd_opts.get("namespace")
         if not_none_not_unset(val):
-            return ["--namespace", val]
+            return [GIT_MAIN_OPT_CLI_NAMES["namespace"], val]
         return []
 
     def _main_cmd_bare_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("bare"), "--bare"
+            self._main_cmd_opts.get("bare"), GIT_MAIN_OPT_CLI_NAMES["bare"]
         )
 
     def _main_cmd_no_replace_objects_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("no_replace_objects"), "--no-replace-objects"
+            self._main_cmd_opts.get("no_replace_objects"), GIT_MAIN_OPT_CLI_NAMES["no_replace_objects"]
         )
 
     def _main_cmd_no_lazy_fetch_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("no_lazy_fetch"), "--no-lazy-fetch"
+            self._main_cmd_opts.get("no_lazy_fetch"), GIT_MAIN_OPT_CLI_NAMES["no_lazy_fetch"]
         )
 
     def _main_cmd_no_optional_locks_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("no_optional_locks"), "--no-optional-locks"
+            self._main_cmd_opts.get("no_optional_locks"), GIT_MAIN_OPT_CLI_NAMES["no_optional_locks"]
         )
 
     def _main_cmd_no_advice_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("no_advice"), "--no-advice"
+            self._main_cmd_opts.get("no_advice"), GIT_MAIN_OPT_CLI_NAMES["no_advice"]
         )
 
     def _main_cmd_literal_pathspecs_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("literal_pathspecs"), "--literal-pathspecs"
+            self._main_cmd_opts.get("literal_pathspecs"), GIT_MAIN_OPT_CLI_NAMES["literal_pathspecs"]
         )
 
     def _main_cmd_glob_pathspecs_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("glob_pathspecs"), "--glob-pathspecs"
+            self._main_cmd_opts.get("glob_pathspecs"), GIT_MAIN_OPT_CLI_NAMES["glob_pathspecs"]
         )
 
     def _main_cmd_noglob_pathspecs_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("noglob_pathspecs"), "--noglob-pathspecs"
+            self._main_cmd_opts.get("noglob_pathspecs"), GIT_MAIN_OPT_CLI_NAMES["noglob_pathspecs"]
         )
 
     def _main_cmd_icase_pathspecs_args(self) -> list[str]:
         return git_main_cmd_simple_flag_args(
-            self._main_cmd_opts.get("icase_pathspecs"), "--icase-pathspecs"
+            self._main_cmd_opts.get("icase_pathspecs"), GIT_MAIN_OPT_CLI_NAMES["icase_pathspecs"]
         )
 
     def _main_cmd_list_cmds_args(self) -> list[str]:
         val = self._main_cmd_opts.get("list_cmds")
         if not_none_not_unset(val) and val:
-            return [f"--list-cmds={','.join(val)}"]
+            return [f"{GIT_MAIN_OPT_CLI_NAMES['list_cmds']}={','.join(val)}"]
         return []
 
     def _main_cmd_attr_source_args(self) -> list[str]:
         val = self._main_cmd_opts.get("attr_source")
         if not_none_not_unset(val):
-            return ["--attr-source", val]
+            return [GIT_MAIN_OPT_CLI_NAMES["attr_source"], val]
         return []
 
     # endregion
@@ -355,7 +356,7 @@ class GitCommand(Git, ABC):
 
     @override
     def exec_path(self) -> Path:
-        exec_path_str = "--exec-path"
+        exec_path_str = GIT_MAIN_OPT_CLI_NAMES["exec_path"]
         return self._get_path(exec_path_str)
 
     def _start_dir(self) -> Path | None:
