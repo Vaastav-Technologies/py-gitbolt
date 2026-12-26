@@ -179,38 +179,145 @@ def git_main_cmd_pair_flag_args(val: Any, cmd_flag: str) -> list[str]:
     return [cmd_flag, str(val)] if not_none_not_unset(val) else []
 
 
+GIT_MAIN_OPTS_WITH_VALUE: frozenset[str] = frozenset(
+    {
+        "-C",
+        "-c",
+        "--config-env",
+        "--git-dir",
+        "--work-tree",
+        "--namespace",
+        "--attr-source",
+        "--shallow-file",
+    }
+)
+"""
+The main git options that take their value as the next argument, as git 2.53.0's ``handle_options()`` (``git.c``)
+reads them. The argument after one of them is its value, even when it looks like an option: ``-c -C`` sets the config
+key ``-C``. Options that only take a value after ``=`` (``--exec-path=``, ``--list-cmds=``) aren't in it.
+"""
+
+
+def git_main_opts_cap_c_indices(main_opts: Sequence[str]) -> list[int]:
+    """
+    Get the index of each ``-C`` option in git's main options, skipping the values of the options that take one.
+
+    A ``-C`` that is the value of another option (``-c -C``, ``--namespace -C``) isn't an option, and a trailing ``-C``
+    with no value is left to git to refuse, so neither is given.
+
+    Examples:
+
+      * No ``-C`` gives no index:
+
+        >>> git_main_opts_cap_c_indices(["--no-pager"])
+        []
+
+      * Each ``-C`` with its value is given:
+
+        >>> git_main_opts_cap_c_indices(["-C", "a", "--no-pager", "-C", "b"])
+        [0, 3]
+
+      * A ``-C`` that is another option's value isn't an option:
+
+        >>> git_main_opts_cap_c_indices(["-c", "-C", "-C", "x"])
+        [2]
+
+        >>> git_main_opts_cap_c_indices(["--namespace", "-C"])
+        []
+
+      * A ``-C`` that is the value of a ``-C`` is a directory:
+
+        >>> git_main_opts_cap_c_indices(["-C", "-C", "-C", "x"])
+        [0, 2]
+
+      * A trailing ``-C`` has no value, so it isn't given:
+
+        >>> git_main_opts_cap_c_indices(["--no-pager", "-C"])
+        []
+
+    :param main_opts: git's main options, as on the command line.
+    :return: the indices of the ``-C`` options that have a value, in order.
+    """
+    indices: list[int] = []
+    i = 0
+    while i < len(main_opts):
+        opt = main_opts[i]
+        has_value = i + 1 < len(main_opts)
+        if opt == "-C" and has_value:
+            indices.append(i)
+        i += 2 if opt in GIT_MAIN_OPTS_WITH_VALUE else 1
+    return indices
+
+
+def git_main_opts_has_cap_c(main_opts: Sequence[str]) -> bool:
+    """
+    Tell whether git's main options have a ``-C`` option with a value.
+
+    A ``-C`` that is another option's value, or a trailing one, doesn't count (see
+    ``git_main_opts_cap_c_indices()``).
+
+    Examples:
+
+      * A ``-C`` with its value counts:
+
+        >>> git_main_opts_has_cap_c(["--no-pager", "-C", "a"])
+        True
+
+      * A ``-C`` that is another option's value doesn't count:
+
+        >>> git_main_opts_has_cap_c(["-c", "-C"])
+        False
+
+      * No options have no ``-C``:
+
+        >>> git_main_opts_has_cap_c([])
+        False
+
+    :param main_opts: git's main options, as on the command line.
+    :return: ``True`` if one of the options is a ``-C`` with a value.
+    """
+    return bool(git_main_opts_cap_c_indices(main_opts))
+
+
 def git_main_opts_clean_cap_c(main_opts: list[str]) -> list[str]:
     """
-    Clean the cap C of -C CLI options from the CLI command list. This function removes the ``-C`` CLI option and its
-    values from the supplied param list.
+    Remove each ``-C`` option and its value from git's main options.
 
-    >>> assert git_main_opts_clean_cap_c([]) == []
+    A ``-C`` that is another option's value stays, as the value of that option. A trailing ``-C`` with no value stays
+    too, so that git reports it. The given list isn't changed.
 
-    >>> assert git_main_opts_clean_cap_c(["--no-pager"]) == ["--no-pager"]
+    Examples:
 
-    >>> assert git_main_opts_clean_cap_c(["--no-pager", "-C", "/root", "-C", "dir", "-C", "file"]) == ["--no-pager"]
+      * Options without a ``-C`` stay as they are:
 
-    >>> assert git_main_opts_clean_cap_c(["-C", "/root", "-C", "dir", "-C", "file", "--no-pager"]) == ["--no-pager"]
+        >>> git_main_opts_clean_cap_c([])
+        []
 
-    >>> assert git_main_opts_clean_cap_c(["-C", "/root", "-C", "dir", "--no-pager", "-C", "file"]) == ["--no-pager"]
+        >>> git_main_opts_clean_cap_c(["--no-pager"])
+        ['--no-pager']
 
-    >>> assert git_main_opts_clean_cap_c(["-C", "/root", "-C", "dir", "-C", "file"]) == []
+      * Each ``-C`` goes with its value, wherever it is:
 
-    :param main_opts: git CLI command options.
-    :returns: command line options after removing -C options and its values.
+        >>> git_main_opts_clean_cap_c(["-C", "/root", "-C", "dir", "--no-pager", "-C", "file"])
+        ['--no-pager']
+
+      * A ``-C`` that is another option's value stays with that option:
+
+        >>> git_main_opts_clean_cap_c(["-c", "-C", "-C", "x"])
+        ['-c', '-C']
+
+        >>> git_main_opts_clean_cap_c(["--namespace", "-C", "-C", "x", "--no-pager"])
+        ['--namespace', '-C', '--no-pager']
+
+      * A trailing ``-C`` stays, for git to refuse:
+
+        >>> git_main_opts_clean_cap_c(["-C", "a", "-C"])
+        ['-C']
+
+    :param main_opts: git's main options, as on the command line.
+    :return: a new list of the options without the ``-C`` options and their values.
     """
-    cap_c_indices: list[int] = []
-    main_opts_copy = main_opts.copy()
-    try:
-        i=0
-        while i<len(main_opts):
-            found_index = main_opts_copy.index("-C", i)
-            cap_c_indices.append(found_index)
-            i=found_index+1
-    except ValueError:
-        # didn't find -C or done finding -C
-        pass
-    for cap_c_index in reversed(cap_c_indices):
-        del main_opts_copy[cap_c_index+1]
-        del main_opts_copy[cap_c_index]
-    return main_opts_copy
+    removed: set[int] = set()
+    for index in git_main_opts_cap_c_indices(main_opts):
+        removed.update((index, index + 1))
+    return [opt for i, opt in enumerate(main_opts) if i not in removed]
