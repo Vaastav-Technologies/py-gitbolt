@@ -112,3 +112,7 @@ The ``GitOpts`` fields whose main option can take its value after ``=`` (``--git
 ``handle_options()`` reads them. ``--exec-path`` and ``--list-cmds`` take it only so: a bare ``--exec-path`` prints the
 path and exits.
 """
+GIT_MAIN_OPT_SHALLOW_FILE: Final[str] = "--shallow-file"
+"""
+The main option that ``GitOpts`` has no field for, but git takes, with its value as the next argument.
+"""
