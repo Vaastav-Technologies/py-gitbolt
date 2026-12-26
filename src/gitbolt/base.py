@@ -236,8 +236,9 @@ class Version(GitSubCommand, Protocol):
     """
     Interface for ``git version`` command.
 
-    git's version doesn't depend on a directory, so this works in the current directory, not in the directory of the
-    ``Git``. For example, a relative path in the ``C`` option of the ``Git`` is looked up in the current directory.
+    git's version doesn't depend on a directory, so this starts in the current directory, not in the directory of the
+    ``Git``. The ``C`` option of the ``Git`` applies from there: ``C=[Path("in"), Path("inner")]`` runs in ``in/inner`` of
+    the current directory, which must exist.
     """
 
     class VersionInfo(Protocol):
@@ -662,13 +663,14 @@ class HashObject(GitSubCommand, Protocol):
     """
     Interface for ``git hash-object`` subcommand. Can only calculate hashes and does not write objects to git.
 
-    Hashing needs no repository, so this works in the current directory, not in the directory of the ``Git``:
+    Hashing needs no repository, so this starts in the current directory, not in the directory of the ``Git``. The ``C``
+    option of the ``Git`` applies from there, and the command runs in the directory that it leads to:
 
-    * Relative paths are looked up in the current directory.
-    * The object format (e.g. SHA-256) and the filters are those of the repository that the current directory is in.
-      Outside a repository, the hashes are SHA-1 hashes.
+    * Relative paths are looked up in that directory.
+    * The object format (e.g. SHA-256) and the filters are those of the repository that this directory is in. Outside a
+      repository, the hashes are SHA-1 hashes.
 
-    ``WritingHashObject`` works in the directory of the ``Git``. Without ``w=True`` it only calculates hashes too, so use
+    ``WritingHashObject`` starts in the directory of the ``Git``. Without ``w=True`` it only calculates hashes too, so use
     it to get the hash that an object has in the repository of the ``Git``.
     """
 
@@ -841,9 +843,10 @@ class WritingHashObject(HashObject, RootDirOp, Protocol):
     """
     Interface for ``git hash-object`` subcommand which can write objects to git.
 
-    Works in the directory of the ``Git``, its ``root_dir``, also when it writes nothing: relative paths are looked up
-    there, and the hashes follow the object format and the filters of its repository. Only relative ``stdin_paths`` are
-    looked up from the top of the working tree when ``root_dir`` is a subdirectory of it, as git does.
+    Starts in the directory of the ``Git``, its ``root_dir``, also when it writes nothing. The ``C`` option of the ``Git``
+    applies from there. Relative paths are looked up in the directory that it leads to, and the hashes follow the object
+    format and the filters of its repository. Only relative ``stdin_paths`` are looked up from the top of the working tree
+    when that directory is a subdirectory of it, as git does.
     """
 
     # region hash_object and overloads
@@ -928,8 +931,9 @@ class Git(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
     Class designed analogous to documentation provided on `git documentation <https://git-scm.com/docs/git>`_.
 
     ``version()``, ``exec_path()``, ``html_path()``, ``info_path()`` and ``man_path()`` tell about the installed git. They
-    don't depend on a directory, so they work in the current directory, not in the directory of the ``Git``. For example,
-    a relative path in the ``C`` option is looked up in the current directory.
+    don't depend on a directory, so they start in the current directory, not in the directory of the ``Git``. The ``C``
+    option applies from there: ``C=[Path("in"), Path("inner")]`` runs in ``in/inner`` of the current directory, which must
+    exist.
     """
 
     def version(self) -> Version.VersionInfo:

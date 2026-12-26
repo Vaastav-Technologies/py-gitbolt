@@ -182,10 +182,10 @@ class TestPathMethodsUseTheEnvVars:
         pytest.param(lambda git: git.man_path(), id="man_path"),
     ],
 )
-class TestVersionAndPathMethodsUseTheCurrentDirectory:
+class TestVersionAndPathMethodsStartInTheCurrentDirectory:
     """
-    The version and the path methods need no directory, so they work in the current directory and not in the directory of
-    the ``Git`` (#144). A relative ``C`` shows the difference.
+    The version and the path methods need no directory, so they start in the current directory and not in the directory of
+    the ``Git`` (#144). ``C`` applies from there.
     """
 
     @pytest.fixture
@@ -194,13 +194,18 @@ class TestVersionAndPathMethodsUseTheCurrentDirectory:
         A ``Git`` whose directory has the subdirectory ``in-root``, while the current directory has ``in-current``.
         """
         current = tmp_path_factory.mktemp("current")
-        (current / "in-current").mkdir()
+        (current / "in-current" / "inner").mkdir(parents=True)
         (repo_root / "in-root").mkdir()
         monkeypatch.chdir(current)
         return SimpleGitCommand(repo_root)
 
     def test_relative_c_in_the_current_directory(self, git, ask_git):
         assert ask_git(git.git_opts_override(C=[Path("in-current")])) == ask_git(git)
+
+    def test_each_relative_c_applies_from_the_one_before(self, git, ask_git):
+        assert ask_git(git.git_opts_override(C=[Path("in-current"), Path("inner")])) == ask_git(git)
+        with pytest.raises(GitCmdException, match="cannot change to 'in-current'"):
+            ask_git(git.git_opts_override(C=[Path("in-current"), Path("in-current")]))
 
     def test_relative_c_in_the_directory_of_the_git_is_refused(self, git, ask_git):
         with pytest.raises(GitCmdException, match="cannot change to 'in-root'"):
@@ -2095,7 +2100,7 @@ class TestHashObjectSubcmd:
 
     class TestDirectory:
         """
-        ``hash_object_subcmd()`` works in the current directory, and ``writing_hash_object_subcmd()`` in the directory of
+        ``hash_object_subcmd()`` starts in the current directory, and ``writing_hash_object_subcmd()`` in the directory of
         its ``Git`` (#37).
         """
 
@@ -2125,6 +2130,16 @@ class TestHashObjectSubcmd:
             assert hash_object.hash_object(stdin=b"root") == expected
             assert hash_object.hash_object(Path("a-file")) == expected
             assert hash_object.hash_object(stdin_paths=[Path("a-file")]) == [expected]
+
+        def test_c_applies_from_where_each_command_starts(self, git):
+            for start, content in ((Path.cwd(), b"in-current"), (git.root_dir, b"in-root")):
+                (start / "in" / "inner").mkdir(parents=True)
+                (start / "in" / "inner" / "a-file").write_bytes(content)
+            git = git.git_opts_override(C=[Path("in"), Path("inner")])
+            assert git.hash_object_subcmd().hash_object(Path("a-file")) == _sha1_object_hash("blob", b"in-current")
+            assert git.writing_hash_object_subcmd().hash_object(Path("a-file")) == hashlib.sha256(
+                b"blob 7\0in-root"
+            ).hexdigest()
 
         def test_writing_command_in_a_subdirectory(self, git):
             """
