@@ -15,7 +15,7 @@ from typing import Iterable, Iterator, IO, cast
 
 from vt.utils.errors.error_specs import ERR_INVALID_USAGE, ERR_DATA_FORMAT_ERR
 
-from gitbolt.behavior import EXACT_GIT_BEHAVIOR
+from gitbolt.behavior import LENIENT
 from gitbolt.exceptions import GitExitingException
 from gitbolt.subprocess.utils.models import GitRawActor, GitRawSignature, GPGGitRawSignature, SSHGitRawSignature, \
     RawCommitBytesObj, RawBytesValsOfCommit
@@ -341,7 +341,7 @@ def cat_file_commit_content(cat_file_popen: subprocess.Popen[bytes], commit_hash
 
 
 def cat_file_commit_data(cat_file_popen: subprocess.Popen[bytes], commit_hash: bytes,
-                         exact_git_behavior: bool = EXACT_GIT_BEHAVIOR) -> RawCommitBytesObj:
+                         lenient: bool = LENIENT) -> RawCommitBytesObj:
     """
     Get commit programmatic data as produced on stdout of a ``git cat-file --batch`` process for the querying
     of a particular commit hash.
@@ -352,34 +352,33 @@ def cat_file_commit_data(cat_file_popen: subprocess.Popen[bytes], commit_hash: b
 
     :param cat_file_popen: long-running ``git cat-file --batch`` process in bytes mode and pipes its stdin and stdout.
     :param commit_hash: commit hash to be read from cat-file.
-    :param exact_git_behavior: read a bad author or committer date instead of refusing it, with a
-        ``GitExactBehaviorWarning`` (see ``GitRawActor.from_commit_bytes()``). Defaults to ``EXACT_GIT_BEHAVIOR``.
+    :param lenient: read a bad author or committer date instead of refusing it, with a
+        ``GitLenientWarning`` (see ``GitRawActor.from_commit_bytes()``). Defaults to ``LENIENT``.
     :return: ``RawCommitBytesObj`` for programmatic use.
-    :raises GitExitingException: without ``exact_git_behavior``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when the
+    :raises GitExitingException: without ``lenient``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when the
         date of the author or committer isn't ``<unix-seconds> <+|-HHMM>``, or is out of the range ``datetime`` can hold.
     """
     commit_cat_file_content = cat_file_commit_content(cat_file_popen, commit_hash)
-    return parse_cat_file_commit_data(commit_hash, commit_cat_file_content, exact_git_behavior)
+    return parse_cat_file_commit_data(commit_hash, commit_cat_file_content, lenient)
 
 
 def parse_cat_file_commit_data(commit_hash, commit_cat_file_content,
-                               exact_git_behavior: bool = EXACT_GIT_BEHAVIOR) -> RawCommitBytesObj:
+                               lenient: bool = LENIENT) -> RawCommitBytesObj:
     """
     Parser for a commit contents as presented by ``git cat-file --batch`` query for a commit hash.
 
     :param commit_hash: hash of the commit to get parsed ``cat-file`` data for.
     :param commit_cat_file_content: the ``cat-file`` commit content.
-    :param exact_git_behavior: read a bad author or committer date instead of refusing it, with a
-        ``GitExactBehaviorWarning`` (see ``GitRawActor.from_commit_bytes()``). Defaults to ``EXACT_GIT_BEHAVIOR``.
+    :param lenient: read a bad author or committer date instead of refusing it, with a
+        ``GitLenientWarning`` (see ``GitRawActor.from_commit_bytes()``). Defaults to ``LENIENT``.
     :returns: parsed and programmatic ``RawCommitBytesObj``.
-    :raises GitExitingException: without ``exact_git_behavior``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when the
+    :raises GitExitingException: without ``lenient``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when the
         date of the author or committer isn't ``<unix-seconds> <+|-HHMM>``, or is out of the range ``datetime`` can hold.
     """
     r = parse_cat_file_commit_content(commit_cat_file_content)
     commit_name = commit_hash.decode(errors="replace")
-    author = GitRawActor.from_commit_bytes(r.author_val, exact_git_behavior=exact_git_behavior,
-                                           source=f"author of commit {commit_name}")
-    committer = GitRawActor.from_commit_bytes(r.committer_val, exact_git_behavior=exact_git_behavior,
+    author = GitRawActor.from_commit_bytes(r.author_val, lenient=lenient, source=f"author of commit {commit_name}")
+    committer = GitRawActor.from_commit_bytes(r.committer_val, lenient=lenient,
                                               source=f"committer of commit {commit_name}")
     signature = GitRawSignature(r.signature_val) if r.signature_val else None
     return RawCommitBytesObj(commit_hash, r.tree_val, r.commit_parents_vals, author, committer, signature,

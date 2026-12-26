@@ -68,12 +68,12 @@ class GitboltError(VTExitingException):
     pass
 
 
-class GitExactBehaviorWarning(UserWarning):
+class GitLenientWarning(UserWarning):
     """
-    Warned when gitbolt reads data that it would refuse, because exact git behavior is on.
+    Warned when gitbolt reads data that it would refuse, because lenient mode is on.
 
-    Exact git behavior (``GB_EXACT_GIT_UNSAFE_BEHAVE``) makes gitbolt read malformed data instead of refusing it. The
-    warning says what was wrong and how it was read, so the application knows it is working on such data.
+    Lenient mode (``GB_LENIENT``) makes gitbolt read broken data instead of refusing it. The warning says what was wrong
+    and how it was read, so the application knows it is working on such data.
     """
 
     pass

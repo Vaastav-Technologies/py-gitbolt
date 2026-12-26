@@ -10,7 +10,7 @@ import re
 
 from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
 
-from gitbolt.behavior import EXACT_GIT_BEHAVIOR, EXACT_GIT_BEHAVIOR_ENV_VAR, warn_exact_git_behavior
+from gitbolt.behavior import LENIENT, LENIENT_ENV_VAR, warn_lenient
 from gitbolt.exceptions import GitExitingException
 
 _GIT_DATE_PATTERN: re.Pattern[bytes] = re.compile(rb"(?P<seconds>\d+) (?P<sign>[+-])(?P<offset>\d+)")
@@ -60,7 +60,7 @@ class GitRawActor:
     @classmethod
     def from_commit_bytes(cls, commit_bytes: bytes, email_start_pattern: bytes = b" <",
                           email_end_pattern: bytes = b"> ",
-                          exact_git_behavior: bool = EXACT_GIT_BEHAVIOR, source: str | None = None) -> "GitRawActor":
+                          lenient: bool = LENIENT, source: str | None = None) -> "GitRawActor":
         """
         Parse the author/committer value of a commit object into its name, email and time.
 
@@ -96,20 +96,20 @@ class GitRawActor:
 
           * A date without an offset is refused, as git treats it as a bad date:
 
-            >>> GitRawActor.from_commit_bytes(b"Suhas <sss@ss.ss> 1780211249", exact_git_behavior=False)
+            >>> GitRawActor.from_commit_bytes(b"Suhas <sss@ss.ss> 1780211249", lenient=False)
             Traceback (most recent call last):
-            gitbolt.exceptions.GitExitingException: ValueError: Malformed author/committer date: b'1780211249'. Set GB_EXACT_GIT_UNSAFE_BEHAVE=1 to read it anyway.
+            gitbolt.exceptions.GitExitingException: ValueError: Malformed author/committer date: b'1780211249'. Set GB_LENIENT=1 to read it anyway.
 
         :param commit_bytes: author/committer value of a commit object.
         :param email_start_pattern: bytes that separate the name from the email. Marks the email's beginning.
         :param email_end_pattern: bytes that separate the email from the date. Marks the email's ending.
-        :param exact_git_behavior: read a bad date instead of refusing it, with a ``GitExactBehaviorWarning``. Its instant
+        :param lenient: read a bad date instead of refusing it, with a ``GitLenientWarning``. Its instant
             is kept, in UTC if the offset can't be read. A date whose instant can't be read is 1970-01-01. Defaults to
-            ``EXACT_GIT_BEHAVIOR``.
+            ``LENIENT``.
         :param source: what the value was read from, such as ``author of commit <hash>``, to name in the error or
             warning. ``None`` names nothing.
         :returns: the parsed name, email and time.
-        :raises GitExitingException: without ``exact_git_behavior``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when
+        :raises GitExitingException: without ``lenient``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when
             ``email_end_pattern`` is missing, when the date isn't ``<unix-seconds> <+|-HHMM>``, or when its instant or
             offset is out of the range ``datetime`` can hold.
         """
@@ -120,15 +120,15 @@ class GitRawActor:
         if email_end_index != -1:
             time_bytes = commit_bytes[email_end_index+len(email_end_pattern):]
             return GitRawActor(name, commit_bytes[email_start_index:email_end_index],
-                               _parse_git_date(time_bytes, exact_git_behavior, source))
+                               _parse_git_date(time_bytes, lenient, source))
         # The space after the email is missing. git ends the email at the last ">" anyway.
         before_date, _, time_bytes = commit_bytes.rpartition(email_end_pattern.rstrip())
         time = _refuse_or_read_bad_git_date("No space after the email of author/committer", commit_bytes,
-                                            ValueError(commit_bytes), time_bytes, exact_git_behavior, source)
+                                            ValueError(commit_bytes), time_bytes, lenient, source)
         return GitRawActor(name, before_date[email_start_index:], time)
 
 
-def _parse_git_date(time_bytes: bytes, exact_git_behavior: bool = EXACT_GIT_BEHAVIOR,
+def _parse_git_date(time_bytes: bytes, lenient: bool = LENIENT,
                     source: str | None = None) -> datetime.datetime:
     """
     Get the instant and offset of a commit object's author/committer date: ``<unix-seconds> <+|-HHMM>``.
@@ -162,34 +162,34 @@ def _parse_git_date(time_bytes: bytes, exact_git_behavior: bool = EXACT_GIT_BEHA
 
       * An offset without its sign is refused:
 
-        >>> _parse_git_date(b"1700001000 0530", exact_git_behavior=False)
+        >>> _parse_git_date(b"1700001000 0530", lenient=False)
         Traceback (most recent call last):
-        gitbolt.exceptions.GitExitingException: ValueError: Malformed author/committer date: b'1700001000 0530'. Set GB_EXACT_GIT_UNSAFE_BEHAVE=1 to read it anyway.
+        gitbolt.exceptions.GitExitingException: ValueError: Malformed author/committer date: b'1700001000 0530'. Set GB_LENIENT=1 to read it anyway.
 
       * An offset of a day or more is refused, as ``datetime`` can't hold it:
 
-        >>> _parse_git_date(b"1700001000 +2400", exact_git_behavior=False)
+        >>> _parse_git_date(b"1700001000 +2400", lenient=False)
         Traceback (most recent call last):
-        gitbolt.exceptions.GitExitingException: ValueError: Out of range author/committer date: b'1700001000 +2400'. Set GB_EXACT_GIT_UNSAFE_BEHAVE=1 to read it anyway.
+        gitbolt.exceptions.GitExitingException: ValueError: Out of range author/committer date: b'1700001000 +2400'. Set GB_LENIENT=1 to read it anyway.
 
     :param time_bytes: the date, as stored after the email on an author/committer line.
-    :param exact_git_behavior: read a bad date with ``_read_bad_git_date()`` and a ``GitExactBehaviorWarning``, instead of
-        refusing it. Defaults to ``EXACT_GIT_BEHAVIOR``.
+    :param lenient: read a bad date with ``_read_bad_git_date()`` and a ``GitLenientWarning``, instead of
+        refusing it. Defaults to ``LENIENT``.
     :param source: what the date was read from, to name in the error or warning. ``None`` names nothing.
     :returns: an aware ``datetime`` of the stored instant in the stored offset.
-    :raises GitExitingException: without ``exact_git_behavior``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when
+    :raises GitExitingException: without ``lenient``, with the ``ERR_DATA_FORMAT_ERR`` exit code, when
         ``time_bytes`` isn't ``<unix-seconds> <+|-HHMM>``, or when its instant or offset is out of the range
         ``datetime`` can hold.
     """
     date_match = _GIT_DATE_PATTERN.fullmatch(time_bytes)
     if date_match is None:
         return _refuse_or_read_bad_git_date("Malformed author/committer date", time_bytes, ValueError(time_bytes),
-                                            time_bytes, exact_git_behavior, source)
+                                            time_bytes, lenient, source)
     try:
         return _instant_in_offset(date_match["seconds"], date_match["sign"], date_match["offset"])
     except (ValueError, OverflowError) as e:
         return _refuse_or_read_bad_git_date("Out of range author/committer date", time_bytes, e, time_bytes,
-                                            exact_git_behavior, source)
+                                            lenient, source)
 
 
 def _instant_in_offset(seconds: bytes, sign: bytes, offset: bytes) -> datetime.datetime:
@@ -224,9 +224,9 @@ def _instant_in_offset(seconds: bytes, sign: bytes, offset: bytes) -> datetime.d
 
 
 def _refuse_or_read_bad_git_date(problem: str, value: bytes, cause: Exception, time_bytes: bytes,
-                                 exact_git_behavior: bool, source: str | None) -> datetime.datetime:
+                                 lenient: bool, source: str | None) -> datetime.datetime:
     """
-    Read a bad date with a warning if exact git behavior is on, and refuse it otherwise.
+    Read a bad date with a warning in lenient mode, and refuse it otherwise.
 
     Examples:
 
@@ -234,9 +234,9 @@ def _refuse_or_read_bad_git_date(problem: str, value: bytes, cause: Exception, t
 
         >>> _refuse_or_read_bad_git_date("Bad date", b"5 x", ValueError(), b"5 x", False, "author of commit abc")
         Traceback (most recent call last):
-        gitbolt.exceptions.GitExitingException: ValueError: Bad date in author of commit abc: b'5 x'. Set GB_EXACT_GIT_UNSAFE_BEHAVE=1 to read it anyway.
+        gitbolt.exceptions.GitExitingException: ValueError: Bad date in author of commit abc: b'5 x'. Set GB_LENIENT=1 to read it anyway.
 
-      * With exact git behavior, the warning says how the date was read:
+      * In lenient mode, the warning says how the date was read:
 
         >>> import warnings as _warnings
         >>> with _warnings.catch_warnings(record=True) as _caught:
@@ -250,17 +250,17 @@ def _refuse_or_read_bad_git_date(problem: str, value: bytes, cause: Exception, t
     :param value: the bad value, to show in the error or warning.
     :param cause: the error to raise the refusal from.
     :param time_bytes: the date to read.
-    :param exact_git_behavior: read the date instead of refusing it.
+    :param lenient: read the date instead of refusing it.
     :param source: what the value was read from. ``None`` names nothing.
     :returns: what ``_read_bad_git_date()`` can read of the date.
-    :raises GitExitingException: with the ``ERR_DATA_FORMAT_ERR`` exit code, without ``exact_git_behavior``.
+    :raises GitExitingException: with the ``ERR_DATA_FORMAT_ERR`` exit code, without ``lenient``.
     """
     where = "" if source is None else f" in {source}"
-    if not exact_git_behavior:
-        raise GitExitingException(f"{problem}{where}: {value!r}. Set {EXACT_GIT_BEHAVIOR_ENV_VAR}=1 to read it anyway.",
+    if not lenient:
+        raise GitExitingException(f"{problem}{where}: {value!r}. Set {LENIENT_ENV_VAR}=1 to read it anyway.",
                                   exit_code=ERR_DATA_FORMAT_ERR) from cause
     read = _read_bad_git_date(time_bytes)
-    warn_exact_git_behavior(f"{problem}{where}: {value!r}. Read the date as {read.isoformat()}.")
+    warn_lenient(f"{problem}{where}: {value!r}. Read the date as {read.isoformat()}.")
     return read
 
 

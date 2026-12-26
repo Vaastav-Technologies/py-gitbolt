@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
 
-from gitbolt.exceptions import GitExactBehaviorWarning, GitExitingException
+from gitbolt.exceptions import GitLenientWarning, GitExitingException
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
 from gitbolt.subprocess.utils.models import GitRawActor
 from gitbolt.subprocess.utils.session import cat_file_commit_data, parse_cat_file_commit_data
@@ -95,9 +95,9 @@ class TestGitRawActorTime:
         ],
     )
     def test_refuses_a_malformed_date(self, date: bytes):
-        refusal = "Malformed author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1"
+        refusal = "Malformed author/committer date.*GB_LENIENT=1"
         with pytest.raises(GitExitingException, match=refusal) as exc_info:
-            GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=False)
+            GitRawActor.from_commit_bytes(IDENT + date, lenient=False)
         assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
 
     @pytest.mark.parametrize(
@@ -114,15 +114,15 @@ class TestGitRawActorTime:
         ],
     )
     def test_refuses_an_out_of_range_date(self, date: bytes):
-        refusal = "Out of range author/committer date.*GB_EXACT_GIT_UNSAFE_BEHAVE=1"
+        refusal = "Out of range author/committer date.*GB_LENIENT=1"
         with pytest.raises(GitExitingException, match=refusal) as exc_info:
-            GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=False)
+            GitRawActor.from_commit_bytes(IDENT + date, lenient=False)
         assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
 
 
-class TestExactGitBehavior:
+class TestLenientMode:
     """
-    With exact git behavior, a bad date is read with a warning instead of being refused.
+    In lenient mode, a bad date is read with a warning instead of being refused.
     """
 
     @pytest.mark.parametrize(
@@ -144,8 +144,8 @@ class TestExactGitBehavior:
         ],
     )
     def test_reads_a_bad_date_in_utc_with_a_warning(self, date: bytes, expected_seconds: int):
-        with pytest.warns(GitExactBehaviorWarning) as caught:
-            actor = GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=True)
+        with pytest.warns(GitLenientWarning) as caught:
+            actor = GitRawActor.from_commit_bytes(IDENT + date, lenient=True)
         assert actor.time == datetime.datetime.fromtimestamp(0, datetime.UTC) + datetime.timedelta(
             seconds=expected_seconds
         )
@@ -156,8 +156,8 @@ class TestExactGitBehavior:
     @pytest.mark.parametrize("date", [b" 1700001000 +0530", b"1700001000  +0530", b"1700001000+0530",
                                       b"1700001000 +0530 junk"])
     def test_a_date_with_wrong_spacing_keeps_its_offset(self, date: bytes):
-        with pytest.warns(GitExactBehaviorWarning, match="Malformed author/committer date"):
-            actor = GitRawActor.from_commit_bytes(IDENT + date, exact_git_behavior=True)
+        with pytest.warns(GitLenientWarning, match="Malformed author/committer date"):
+            actor = GitRawActor.from_commit_bytes(IDENT + date, lenient=True)
         assert actor.time.isoformat() == "2023-11-15T04:00:00+05:30"
 
     @pytest.mark.parametrize(
@@ -169,10 +169,10 @@ class TestExactGitBehavior:
     )
     def test_the_email_ends_at_its_bracket_without_a_space_after_it(self, value: bytes, expected_time: str):
         with pytest.raises(GitExitingException, match="No space after the email") as exc_info:
-            GitRawActor.from_commit_bytes(value, exact_git_behavior=False)
+            GitRawActor.from_commit_bytes(value, lenient=False)
         assert exc_info.value.exit_code == ERR_DATA_FORMAT_ERR
-        with pytest.warns(GitExactBehaviorWarning, match="No space after the email"):
-            actor = GitRawActor.from_commit_bytes(value, exact_git_behavior=True)
+        with pytest.warns(GitLenientWarning, match="No space after the email"):
+            actor = GitRawActor.from_commit_bytes(value, lenient=True)
         assert (actor.name, actor.email, actor.time.isoformat()) == (b"Ann", b"a@b", expected_time)
 
     def test_each_commit_is_warned_about_at_the_callers_line(self):
@@ -184,7 +184,7 @@ class TestExactGitBehavior:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("default")
             for commit_hash in (b"1" * 40, b"2" * 40):
-                parse_cat_file_commit_data(commit_hash, content, exact_git_behavior=True)
+                parse_cat_file_commit_data(commit_hash, content, lenient=True)
         assert [str(warning.message).split(":")[0] for warning in caught] == [
             f"Out of range author/committer date in {role} of commit {digit * 40}"
             for digit in "12" for role in ("author", "committer")
@@ -192,13 +192,13 @@ class TestExactGitBehavior:
         assert {Path(warning.filename) for warning in caught} == {Path(__file__)}
 
     def test_a_good_date_is_read_without_a_warning(self, recwarn):
-        actor = GitRawActor.from_commit_bytes(IDENT + b"1700001000 +0530", exact_git_behavior=True)
+        actor = GitRawActor.from_commit_bytes(IDENT + b"1700001000 +0530", lenient=True)
         assert actor.time.isoformat() == "2023-11-15T04:00:00+05:30"
         assert not recwarn.list
 
     def test_the_rest_of_the_commit_is_read(self, repo_local: Path):
         """
-        A commit with an impossible offset, as in the history of ``psf/requests``, is refused unless exact git behavior
+        A commit with an impossible offset, as in the history of ``psf/requests``, is refused unless lenient mode
         is on.
         """
         git = SimpleGitCommand(repo_local)
@@ -209,9 +209,9 @@ class TestExactGitBehavior:
         commit_hash = run(["hash-object", "-t", "commit", "-w", "--literally", "--stdin"], _input=content).stdout.strip()
         with git.session(cat_file=["cat-file", "--batch"]) as ses:
             with pytest.raises(GitExitingException, match="Out of range author/committer date"):
-                cat_file_commit_data(ses.commands.cat_file, commit_hash, exact_git_behavior=False)
-            with pytest.warns(GitExactBehaviorWarning) as caught:
-                commit = cat_file_commit_data(ses.commands.cat_file, commit_hash, exact_git_behavior=True)
+                cat_file_commit_data(ses.commands.cat_file, commit_hash, lenient=False)
+            with pytest.warns(GitLenientWarning) as caught:
+                commit = cat_file_commit_data(ses.commands.cat_file, commit_hash, lenient=True)
         assert len(caught) == 2  # the author's date and the committer's
         assert commit.tree_hash == tree
         assert commit.message == b"msg\n"
