@@ -724,7 +724,9 @@ class GitLsTreeOpts(TypedDict, total=False):
     """
     Mirror of ``--abbrev=<n>``.
 
-    Specify the number of digits for abbreviated object names (SHA1).
+    Specify the least number of digits for abbreviated object names, from 0 to 64 (the length of a SHA-256 hash). Git
+    gives more digits where that many don't identify the object uniquely. 0 gives the whole hash, and git raises 1 to 3
+    to its minimum of 4.
 
     Git typically shortens object hashes in output; this controls the length explicitly.
     """

@@ -336,7 +336,7 @@ class IndividuallyOverridableLTCAB(LsTreeCLIArgsBuilder):
         """
         Format ``--abbrev=N`` if `abbrev` is provided.
 
-        :param abbrev: Abbreviation length (0-40 inclusive).
+        :param abbrev: Abbreviation length (0-64 inclusive).
         :return: List containing formatted option or empty list.
 
         >>> IndividuallyOverridableLTCAB().abbrev_arg(None)
