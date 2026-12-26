@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+# coding=utf-8
+
+"""
+Tests for the models of ``gitbolt.models``.
+"""
+
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+from vt.utils.commons.commons.core_py import UNSET
+
+from gitbolt import GitProps
+from gitbolt.models import GitEnvVars, GitOpts
+
+
+class TestGitPropsCopies:
+    def test_changing_the_given_opts_changes_nothing(self):
+        opts: GitOpts = {"c": {"user.name": "Alice"}, "C": [Path("a")]}
+        props = GitProps(opts, {}, Path("repo"))
+        opts["c"]["user.name"] = "Bob"
+        opts["C"].append(Path("b"))  # type: ignore[attr-defined] - the test gives a list
+        assert props.opts == {"c": {"user.name": "Alice"}, "C": [Path("a")]}
+
+    def test_changing_the_given_envs_changes_nothing(self):
+        envs: GitEnvVars = {"GIT_AUTHOR_NAME": "Alice"}
+        props = GitProps({}, envs, Path("repo"))
+        envs["GIT_AUTHOR_NAME"] = "Bob"
+        assert props.envs == {"GIT_AUTHOR_NAME": "Alice"}
+
+    def test_changing_the_returned_opts_changes_nothing(self):
+        props = GitProps(
+            {"c": {"user.name": "Alice"}, "C": [Path("a")]}, {}, Path("repo")
+        )
+        returned = props.opts
+        returned["c"]["user.name"] = "Bob"
+        returned["C"].append(Path("b"))  # type: ignore[attr-defined] - the props give a list
+        assert props.opts == {"c": {"user.name": "Alice"}, "C": [Path("a")]}
+        assert props.effective_dir == Path("repo", "a")
+
+    def test_changing_the_returned_envs_changes_nothing(self):
+        props = GitProps({}, {"GIT_AUTHOR_NAME": "Alice"}, Path("repo"))
+        props.envs["GIT_AUTHOR_NAME"] = "Bob"
+        assert props.envs == {"GIT_AUTHOR_NAME": "Alice"}
+
+    def test_each_read_is_equal_but_a_new_copy(self):
+        props = GitProps({"no_pager": True}, {"GIT_TRACE": True}, Path("repo"))
+        assert props.opts == props.opts and props.opts is not props.opts
+        assert props.envs == props.envs and props.envs is not props.envs
+
+
+class TestGitPropsLeavesOutWhatIsNotSet:
+    @pytest.mark.parametrize("value", [None, UNSET])
+    def test_opts(self, value: Any):
+        assert GitProps({"bare": value, "no_pager": True}, {}, Path("repo")).opts == {
+            "no_pager": True
+        }
+
+    @pytest.mark.parametrize("value", [None, UNSET])
+    def test_envs(self, value: Any):
+        assert GitProps(
+            {}, {"GIT_EDITOR": value, "GIT_TRACE": False}, Path("repo")
+        ).envs == {"GIT_TRACE": False}
+
+    @pytest.mark.parametrize("value", [None, UNSET])
+    def test_cap_c(self, value: Any):
+        assert GitProps({"C": value}, {}, Path("repo")).effective_dir == Path("repo")
+
+
+class TestGitPropsEffectiveDir:
+    @pytest.mark.parametrize(
+        "cap_c, expected",
+        [
+            ([], Path("repo")),
+            ([Path("a")], Path("repo", "a")),
+            ([Path("a"), Path("b")], Path("repo", "a", "b")),
+            ([Path("a"), Path(""), Path("b")], Path("repo", "a", "b")),
+            ([Path("")], Path("repo")),
+            ([Path("a"), Path("..")], Path("repo", "a", "..")),
+        ],
+    )
+    def test_each_cap_c_moves_on_from_the_one_before(
+        self, cap_c: list[Path], expected: Path
+    ):
+        assert GitProps({"C": cap_c}, {}, Path("repo")).effective_dir == expected
+
+    def test_an_absolute_cap_c_starts_again(self, tmp_path: Path):
+        props = GitProps({"C": [Path("a"), tmp_path, Path("b")]}, {}, Path("repo"))
+        assert props.effective_dir == tmp_path / "b"
+
+    def test_a_relative_start_stays_relative(self):
+        assert GitProps({"C": [Path("a")]}, {}, Path(".")).effective_dir == Path("a")
+
+    def test_env_vars_dont_move_it(self):
+        props = GitProps(
+            {}, {"GIT_DIR": Path("x.git"), "GIT_WORK_TREE": Path("x")}, Path("repo")
+        )
+        assert props.effective_dir == Path("repo")
+
+    def test_is_not_checked_to_exist(self, tmp_path: Path):
+        assert (
+            GitProps({"C": [Path("missing")]}, {}, tmp_path).effective_dir
+            == tmp_path / "missing"
+        )
+
+    def test_is_cached(self):
+        props = GitProps({"C": [Path("a")]}, {}, Path("repo"))
+        assert props.effective_dir is props.effective_dir
+
+    def test_concurrent_first_reads_agree(self):
+        props = GitProps({"C": [Path("a"), Path("b")]}, {}, Path("repo"))
+        results: list[Path] = []
+        threads = [
+            threading.Thread(target=lambda: results.append(props.effective_dir))
+            for _ in range(8)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert results == [Path("repo", "a", "b")] * 8
+
+
+class TestGitPropsRefusesWrongTypes:
+    @pytest.mark.parametrize(
+        "opts, envs, start_dir, message",
+        [
+            (
+                ["--no-pager"],
+                {},
+                Path("repo"),
+                "GitProps opts must be a dict, not list.",
+            ),
+            (None, {}, Path("repo"), "GitProps opts must be a dict, not NoneType."),
+            (
+                {},
+                ["GIT_TRACE=1"],
+                Path("repo"),
+                "GitProps envs must be a dict, not list.",
+            ),
+            ({}, None, Path("repo"), "GitProps envs must be a dict, not NoneType."),
+            ({}, {}, "repo", "GitProps start_dir must be a Path, not str."),
+            ({}, {}, None, "GitProps start_dir must be a Path, not NoneType."),
+        ],
+    )
+    def test_raises_type_error(
+        self, opts: Any, envs: Any, start_dir: Any, message: str
+    ):
+        with pytest.raises(TypeError) as raised:
+            GitProps(opts, envs, start_dir)
+        assert str(raised.value) == message
+
+    def test_accepts_the_right_types(self):
+        props = GitProps({}, {}, Path("repo"))
+        assert (props.opts, props.envs, props.effective_dir) == ({}, {}, Path("repo"))
