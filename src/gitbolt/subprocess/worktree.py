@@ -15,9 +15,17 @@ from vt.utils.commons.commons.core_py import (
     is_unset,
 )
 
-from gitbolt.subprocess.constants import WORKTREE_UNLOCK_CMD
-from gitbolt.subprocess.constants import WORKTREE_CMD, WORKTREE_LIST_CMD, WORKTREE_ADD_CMD, \
-    WORKTREE_MOVE_CMD, WORKTREE_REMOVE_CMD, WORKTREE_REPAIR_CMD, WORKTREE_LOCK_CMD, WORKTREE_PRUNE_CMD
+from gitbolt.subprocess.constants import (
+    WORKTREE_CMD,
+    WORKTREE_LIST_CMD,
+    WORKTREE_ADD_CMD,
+    WORKTREE_MOVE_CMD,
+    WORKTREE_REMOVE_CMD,
+    WORKTREE_REPAIR_CMD,
+    WORKTREE_LOCK_CMD,
+    WORKTREE_UNLOCK_CMD,
+    WORKTREE_PRUNE_CMD,
+)
 
 
 # TODO(#125): move build_non_none_list() to vt-commons, next to its UNSET helpers (is_unset(), not_none_not_unset()),
