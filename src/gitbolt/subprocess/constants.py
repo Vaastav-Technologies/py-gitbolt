@@ -179,6 +179,5 @@ GIT_MAIN_OPT_EQUALS_VALUE_FIELDS: Final[frozenset[str]] = frozenset(
 )
 """
 The ``GitReadOpts`` fields whose main option can take its value after ``=`` (``--git-dir=<path>``), as git 2.53.0's
-``handle_options()`` reads them. ``--exec-path`` and ``--list-cmds`` take it only so: a bare ``--exec-path`` prints the
-path and exits.
+``handle_options()`` reads them. ``--exec-path`` and ``--list-cmds`` take it only so.
 """
