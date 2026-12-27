@@ -5,8 +5,9 @@
 constants wrt of git commands using subprocess.
 """
 
-from collections.abc import Mapping
-from typing import Final
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, fields
+from typing import Final, cast
 import sys
 
 GIT_CMD: Final[str] = "git"
@@ -46,38 +47,101 @@ PROXY_ENV_VARS: Final[Mapping[str, str]] = {
 The env var that git gets for each proxy name of ``GitEnvVars``. See ``GitNetworkEnvVars`` for the reason.
 """
 
-GIT_MAIN_OPT_CLI_NAMES: Final[Mapping[str, str]] = {
-    "C": "-C",
-    "c": "-c",
-    "config_env": "--config-env",
-    "exec_path": "--exec-path",
-    "paginate": "--paginate",
-    "no_pager": "--no-pager",
-    "git_dir": "--git-dir",
-    "work_tree": "--work-tree",
-    "namespace": "--namespace",
-    "bare": "--bare",
-    "no_replace_objects": "--no-replace-objects",
-    "no_lazy_fetch": "--no-lazy-fetch",
-    "no_optional_locks": "--no-optional-locks",
-    "no_advice": "--no-advice",
-    "literal_pathspecs": "--literal-pathspecs",
-    "glob_pathspecs": "--glob-pathspecs",
-    "noglob_pathspecs": "--noglob-pathspecs",
-    "icase_pathspecs": "--icase-pathspecs",
-    "list_cmds": "--list-cmds",
-    "attr_source": "--attr-source",
-}
+@dataclass(frozen=True, eq=False)
+class GitMainOptCliNames(Mapping[str, str]):
+    """
+    The CLI name of the main option that each ``GitReadOpts`` field stands for.
+
+    Read a name as an attribute named after its field (``GIT_MAIN_OPT_CLI_NAMES.html_path``), or by the field's name, as
+    a ``Mapping`` (``GIT_MAIN_OPT_CLI_NAMES[field]``), for code that goes through the fields. Its fields are exactly
+    those of ``GitReadOpts``, which has those of ``GitOpts`` and the ones an override can't set.
+
+    Examples:
+
+      * A name is an attribute, or the value of its field's name:
+
+        >>> GIT_MAIN_OPT_CLI_NAMES.html_path
+        '--html-path'
+
+        >>> GIT_MAIN_OPT_CLI_NAMES["C"]
+        '-C'
+
+      * A name that isn't a field's is no key:
+
+        >>> GIT_MAIN_OPT_CLI_NAMES["frobnicate"]
+        Traceback (most recent call last):
+        KeyError: 'frobnicate'
+    """
+
+    C: str = "-C"
+    c: str = "-c"
+    config_env: str = "--config-env"
+    exec_path: str = "--exec-path"
+    paginate: str = "--paginate"
+    no_pager: str = "--no-pager"
+    git_dir: str = "--git-dir"
+    work_tree: str = "--work-tree"
+    namespace: str = "--namespace"
+    bare: str = "--bare"
+    no_replace_objects: str = "--no-replace-objects"
+    no_lazy_fetch: str = "--no-lazy-fetch"
+    no_optional_locks: str = "--no-optional-locks"
+    no_advice: str = "--no-advice"
+    literal_pathspecs: str = "--literal-pathspecs"
+    glob_pathspecs: str = "--glob-pathspecs"
+    noglob_pathspecs: str = "--noglob-pathspecs"
+    icase_pathspecs: str = "--icase-pathspecs"
+    list_cmds: str = "--list-cmds"
+    attr_source: str = "--attr-source"
+    shallow_file: str = "--shallow-file"
+    no_literal_pathspecs: str = "--no-literal-pathspecs"
+    html_path: str = "--html-path"
+    man_path: str = "--man-path"
+    info_path: str = "--info-path"
+    help: str = "--help"
+    version: str = "--version"
+
+    def __getitem__(self, field: str) -> str:
+        """
+        Get the CLI name of the main option that ``field`` stands for.
+
+        :raises KeyError: when ``field`` isn't a field of ``GitReadOpts``.
+        """
+        if field not in self._field_names():
+            raise KeyError(field)
+        return cast(str, getattr(self, field))
+
+    def __iter__(self) -> Iterator[str]:
+        """
+        Go through the field names, in the order of the fields.
+        """
+        return iter(self._field_names())
+
+    def __len__(self) -> int:
+        """
+        Get the number of fields.
+        """
+        return len(self._field_names())
+
+    def _field_names(self) -> tuple[str, ...]:
+        """
+        Get the names of the fields, in their order.
+        """
+        return tuple(field.name for field in fields(self))
+
+
+GIT_MAIN_OPT_CLI_NAMES: Final[GitMainOptCliNames] = GitMainOptCliNames()
 """
-The CLI name of the main option that each ``GitOpts`` field stands for: the one source of these names. Its keys are
-exactly the fields of ``GitOpts``.
+The CLI names of git's main options: the one source of these names. See ``GitMainOptCliNames``.
 """
 GIT_MAIN_OPT_CLI_ALIASES: Final[Mapping[str, str]] = {
     "paginate": "-p",
     "no_pager": "-P",
+    "help": "-h",
+    "version": "-v",
 }
 """
-The short CLI name that git also accepts for a ``GitOpts`` field, where it has one.
+The short CLI name that git also accepts for a ``GitReadOpts`` field, where it has one.
 """
 GIT_MAIN_OPT_FLAG_FIELDS: Final[frozenset[str]] = frozenset(
     {
@@ -92,27 +156,42 @@ GIT_MAIN_OPT_FLAG_FIELDS: Final[frozenset[str]] = frozenset(
         "glob_pathspecs",
         "noglob_pathspecs",
         "icase_pathspecs",
+        "no_literal_pathspecs",
+        "html_path",
+        "man_path",
+        "info_path",
+        "help",
+        "version",
     }
 )
 """
-The ``GitOpts`` fields whose main option is a flag, which takes no value.
+The ``GitReadOpts`` fields whose main option is a flag, which takes no value.
 """
 GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS: Final[frozenset[str]] = frozenset(
-    {"C", "c", "config_env", "git_dir", "work_tree", "namespace", "attr_source"}
+    {"C", "c", "config_env", "git_dir", "work_tree", "namespace", "attr_source", "shallow_file"}
 )
 """
-The ``GitOpts`` fields whose main option can take its value as the next argument (``-C <path>``), as git 2.53.0's
+The ``GitReadOpts`` fields whose main option can take its value as the next argument (``-C <path>``), as git 2.53.0's
 ``handle_options()`` (``git.c``) reads them.
 """
 GIT_MAIN_OPT_EQUALS_VALUE_FIELDS: Final[frozenset[str]] = frozenset(
     {"config_env", "exec_path", "git_dir", "work_tree", "namespace", "attr_source", "list_cmds"}
 )
 """
-The ``GitOpts`` fields whose main option can take its value after ``=`` (``--git-dir=<path>``), as git 2.53.0's
-``handle_options()`` reads them. ``--exec-path`` and ``--list-cmds`` take it only so: a bare ``--exec-path`` prints the
-path and exits.
+The ``GitReadOpts`` fields whose main option can take its value after ``=`` (``--git-dir=<path>``), as git 2.53.0's
+``handle_options()`` reads them. ``--exec-path`` and ``--list-cmds`` take it only so.
 """
-GIT_MAIN_OPT_SHALLOW_FILE: Final[str] = "--shallow-file"
+GIT_MAIN_OPT_OPTIONAL_VALUE_FIELDS: Final[frozenset[str]] = frozenset({"exec_path"})
 """
-The main option that ``GitOpts`` has no field for, but git takes, with its value as the next argument.
+The ``GitReadOpts`` fields whose main option can also be given without its value, which is then ``True``: a bare
+``--exec-path``.
+"""
+GIT_MAIN_OPT_LIST_FIELDS: Final[frozenset[str]] = frozenset({"C"})
+"""
+The ``GitReadOpts`` fields that each of their main options adds a value to, in order (every ``-C``).
+"""
+GIT_MAIN_OPT_DICT_FIELDS: Final[frozenset[str]] = frozenset({"c", "config_env"})
+"""
+The ``GitReadOpts`` fields that each of their main options adds a key to (``-c`` and ``--config-env``). A key given
+again keeps its last value.
 """

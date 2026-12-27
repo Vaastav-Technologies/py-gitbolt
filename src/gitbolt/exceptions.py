@@ -97,15 +97,15 @@ class GitUnreadablePropsException(GitExitingException):
 
       * The message names the value and the reason:
 
-        >>> raise GitUnreadablePropsException("--shallow-file", "GitOpts has no field for it")
+        >>> raise GitUnreadablePropsException("--frobnicate", "git has no such main option")
         Traceback (most recent call last):
-        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--shallow-file' back into props: GitOpts has no field for it.
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--frobnicate' back into props: git has no such main option.
 
       * Both are kept, and the exit code is for an invalid usage by default:
 
-        >>> _e = GitUnreadablePropsException("--shallow-file", "GitOpts has no field for it")
+        >>> _e = GitUnreadablePropsException("--frobnicate", "git has no such main option")
         >>> _e.value, _e.reason, _e.exit_code
-        ('--shallow-file', 'GitOpts has no field for it', 2)
+        ('--frobnicate', 'git has no such main option', 2)
     """
 
     def __init__(
