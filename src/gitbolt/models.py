@@ -62,10 +62,14 @@ class GitOpts(TypedDict, total=False):
 
     exec_path: Path | None | Unset
     """
-    Mirror of ``--exec-path[=<path>]``.
+    Mirror of ``--exec-path=<path>``.
 
-    Path to the directory where git-core executables are located.
-    If not set, uses the default from the environment or compiled-in path.
+    git runs its programs (git-core executables) from this directory instead of the one from ``GIT_EXEC_PATH`` or its
+    compiled-in one. If not set, git uses those.
+
+    A bare ``--exec-path`` makes git print that directory and exit, without running the subcommand, so an override
+    can't give it. ``Git.exec_path()`` reads the directory, and ``GitReadOpts.get_exec_path`` reports a bare one that
+    is read back.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt---exec-pathltpathgt>`_.
     """
@@ -216,6 +220,90 @@ class GitOpts(TypedDict, total=False):
     Specifies the source tree for attribute lookups.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt---attr-sourcelttree-ishgt>`_.
+    """
+
+
+class GitReadOpts(GitOpts, total=False):
+    """
+    The main options of a ``Git``, as read back from what git is given: those of ``GitOpts``, plus the main options git
+    takes that an override can't set.
+
+    An override can't set these, as each one either makes git do something other than run the subcommand, or is for
+    git's own use. They can still reach git as text, as from the command line, so reading back what git is given needs
+    them.
+    """
+
+    shallow_file: Path
+    """
+    Mirror of ``--shallow-file <file>``.
+
+    git reads the repository's shallow commits from this file instead of from its own. It is undocumented, and git
+    passes it to its own programs.
+    """
+
+    no_literal_pathspecs: bool
+    """
+    Mirror of ``--no-literal-pathspecs``.
+
+    git sets ``GIT_LITERAL_PATHSPECS=0``, which turns off ``--literal-pathspecs`` given before it.
+    """
+
+    get_exec_path: bool
+    """
+    Mirror of a bare ``--exec-path``, given without a path.
+
+    git prints the directory of its programs (git-core executables) and exits, without running the subcommand.
+    ``Git.exec_path()`` reads it. ``--exec-path=<path>``, which sets that directory, is ``exec_path``.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---exec-pathltpathgt>`_.
+    """
+
+    html_path: bool
+    """
+    Mirror of ``--html-path``.
+
+    git prints the directory where its HTML documentation is installed and exits, without running the subcommand.
+    ``Git.html_path()`` reads it.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---html-path>`_.
+    """
+
+    man_path: bool
+    """
+    Mirror of ``--man-path``.
+
+    git prints the directory of its manpages and exits, without running the subcommand. ``Git.man_path()`` reads it.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---man-path>`_.
+    """
+
+    info_path: bool
+    """
+    Mirror of ``--info-path``.
+
+    git prints the directory of its Info files and exits, without running the subcommand. ``Git.info_path()`` reads it.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---info-path>`_.
+    """
+
+    help: bool
+    """
+    Mirror of ``-h`` and ``--help``.
+
+    git stops reading its main options here and runs ``git help`` with the arguments that follow, instead of the
+    subcommand.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---help>`_.
+    """
+
+    version: bool
+    """
+    Mirror of ``-v`` and ``--version``.
+
+    git stops reading its main options here and runs ``git version`` with the arguments that follow, instead of the
+    subcommand.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---version>`_.
     """
 
 
