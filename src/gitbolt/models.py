@@ -60,12 +60,16 @@ class GitOpts(TypedDict, total=False):
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt---config-envltnamegtltenvvargt>`_.
     """
 
-    exec_path: Path | None | Unset
+    exec_path: Literal[True] | Path | None | Unset
     """
     Mirror of ``--exec-path[=<path>]``.
 
-    Path to the directory where git-core executables are located.
-    If not set, uses the default from the environment or compiled-in path.
+    * A path is ``--exec-path=<path>``: git runs its programs (git-core executables) from that directory instead of
+      the one from ``GIT_EXEC_PATH`` or its compiled-in one. Use it to run git's programs installed elsewhere, like a
+      build of git being tried out. Commands run as usual.
+    * ``True`` is a bare ``--exec-path``: git prints the directory of its programs and exits, without running the
+      subcommand. Every command then gives that path as its output and does nothing else. Use it only to read the path
+      with a raw command, such as through ``subcmd_unchecked()``. ``Git.exec_path()`` reads it without this option.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt---exec-pathltpathgt>`_.
     """

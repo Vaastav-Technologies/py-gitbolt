@@ -224,6 +224,8 @@ class GitCommand(Git, ABC):
 
     def _main_cmd_exec_path_args(self) -> list[str]:
         val = self._main_cmd_opts.get("exec_path")
+        if val is True:
+            return [GIT_MAIN_OPT_CLI_NAMES["exec_path"]]
         if not_none_not_unset(val):
             return [f"{GIT_MAIN_OPT_CLI_NAMES['exec_path']}={val}"]
         return []

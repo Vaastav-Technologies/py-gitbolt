@@ -68,6 +68,18 @@ def test_exec_path_override_still_runs_commands():
     assert overridden.version().version() == git.version().version()
 
 
+def test_exec_path_true_override_is_a_bare_exec_path():
+    """
+    ``exec_path=True`` is a bare ``--exec-path``: git prints the directory of its programs instead of running the
+    subcommand.
+    """
+    git = SimpleGitCommand()
+    overridden = git.git_opts_override(exec_path=True)
+    assert overridden.build_main_cmd_args() == ["--exec-path"]
+    output = overridden.subcmd_unchecked().run(["status"], text=True).stdout
+    assert Path(output.strip()) == git.exec_path()
+
+
 def _git_state(git: SimpleGitCommand) -> dict[str, object]:
     """
     Snapshot everything a ``Git`` holds or builds, as deep copies, so a later snapshot can be compared with it.

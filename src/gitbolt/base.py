@@ -55,6 +55,15 @@ class CanOverrideGitOpts(Protocol):
 
         For example, in ``git --no-pager log -1 master`` git command, ``--no-pager`` is the main command arg.
 
+        ``exec_path`` takes a path or ``True``:
+
+        * ``exec_path=Path(...)`` is ``--exec-path=<path>``: git runs its programs from that directory, and commands run
+          as usual. Use it to run git's programs installed elsewhere.
+        * ``exec_path=True`` is a bare ``--exec-path``: git prints the directory of its programs and exits, without
+          running the subcommand. Every command of the returned ``Git`` then gives that path as its output and does
+          nothing else. Use it only to read the path with a raw command (``subcmd_unchecked()``). ``exec_path()`` reads
+          it without this override.
+
         :return: instance with overridden git main command args.
         """
         ...
