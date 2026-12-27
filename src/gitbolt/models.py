@@ -219,6 +219,80 @@ class GitOpts(TypedDict, total=False):
     """
 
 
+class GitReadOpts(GitOpts, total=False):
+    """
+    The main options of a ``Git``, as read back from what git is given: those of ``GitOpts``, plus the main options git
+    takes that an override can't set.
+
+    An override can't set these, as each one either makes git do something other than run the subcommand, or is for
+    git's own use. They can still reach git as text, as from the command line, so reading back what git is given needs
+    them.
+    """
+
+    shallow_file: Path
+    """
+    Mirror of ``--shallow-file <file>``.
+
+    git reads the repository's shallow commits from this file instead of from its own. It is undocumented, and git
+    passes it to its own programs.
+    """
+
+    no_literal_pathspecs: bool
+    """
+    Mirror of ``--no-literal-pathspecs``.
+
+    git sets ``GIT_LITERAL_PATHSPECS=0``, which turns off ``--literal-pathspecs`` given before it.
+    """
+
+    html_path: bool
+    """
+    Mirror of ``--html-path``.
+
+    git prints the directory where its HTML documentation is installed and exits, without running the subcommand.
+    ``Git.html_path()`` reads it.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---html-path>`_.
+    """
+
+    man_path: bool
+    """
+    Mirror of ``--man-path``.
+
+    git prints the directory of its manpages and exits, without running the subcommand. ``Git.man_path()`` reads it.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---man-path>`_.
+    """
+
+    info_path: bool
+    """
+    Mirror of ``--info-path``.
+
+    git prints the directory of its Info files and exits, without running the subcommand. ``Git.info_path()`` reads it.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---info-path>`_.
+    """
+
+    help: bool
+    """
+    Mirror of ``-h`` and ``--help``.
+
+    git stops reading its main options here and runs ``git help`` with the arguments that follow, instead of the
+    subcommand.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---help>`_.
+    """
+
+    version: bool
+    """
+    Mirror of ``-v`` and ``--version``.
+
+    git stops reading its main options here and runs ``git version`` with the arguments that follow, instead of the
+    subcommand.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt---version>`_.
+    """
+
+
 # region git env vars
 class GitCommitEnvVars(TypedDict, total=False):
     """
