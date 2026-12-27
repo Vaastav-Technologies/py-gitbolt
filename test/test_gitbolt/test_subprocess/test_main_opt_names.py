@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from gitbolt.models import GitOpts
+from gitbolt.models import GitOpts, GitReadOpts
 from gitbolt.subprocess.constants import (
     GIT_MAIN_OPT_CLI_ALIASES,
     GIT_MAIN_OPT_CLI_NAMES,
@@ -20,9 +20,12 @@ from gitbolt.subprocess.constants import (
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
 
 
-class TestTheNamesCoverGitOpts:
+class TestTheNamesCoverGitReadOpts:
     def test_every_field_has_a_name_and_nothing_else_does(self):
-        assert set(GIT_MAIN_OPT_CLI_NAMES) == set(GitOpts.__optional_keys__)
+        assert set(GIT_MAIN_OPT_CLI_NAMES) == set(GitReadOpts.__optional_keys__)
+
+    def test_gitreadopts_has_every_field_of_gitopts(self):
+        assert set(GitOpts.__optional_keys__) <= set(GitReadOpts.__optional_keys__)
 
     def test_names_are_distinct(self):
         names = list(GIT_MAIN_OPT_CLI_NAMES.values()) + list(
@@ -51,7 +54,9 @@ class TestTheNamesCoverGitOpts:
 
 
 class TestTheBuildersUseTheNames:
-    @pytest.mark.parametrize("field", sorted(GIT_MAIN_OPT_FLAG_FIELDS))
+    @pytest.mark.parametrize(
+        "field", sorted(GIT_MAIN_OPT_FLAG_FIELDS & GitOpts.__optional_keys__)
+    )
     def test_a_flag(self, field: str):
         git = SimpleGitCommand().git_opts_override(**{field: True})  # type: ignore[misc] - each flag field in turn
         assert git.build_main_cmd_args() == [GIT_MAIN_OPT_CLI_NAMES[field]]

@@ -14,7 +14,6 @@ from vt.utils.commons.commons.core_py import is_unset, not_none_not_unset, Unset
 from gitbolt.subprocess.constants import (
     GIT_MAIN_OPT_CLI_NAMES,
     GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS,
-    GIT_MAIN_OPT_SHALLOW_FILE,
 )
 
 
@@ -186,7 +185,7 @@ def git_main_cmd_pair_flag_args(val: Any, cmd_flag: str) -> list[str]:
 
 
 GIT_MAIN_OPTS_WITH_VALUE: frozenset[str] = frozenset(
-    {GIT_MAIN_OPT_CLI_NAMES[field] for field in GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS} | {GIT_MAIN_OPT_SHALLOW_FILE}
+    GIT_MAIN_OPT_CLI_NAMES[field] for field in GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS
 )
 """
 The main git options that take their value as the next argument, as git 2.53.0's ``handle_options()`` (``git.c``)
