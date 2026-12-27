@@ -943,14 +943,15 @@ class Git(CanOverrideGitOpts, CanOverrideGitEnvs, Protocol):
         """
         Get what this git will be run with, and the values derived from it.
 
-        The options are those git applies, read back as git reads them, and the env vars are those this git sets, each
-        with the type that ``GitEnvVars`` declares for it. ``effective_dir`` is where every command of this git runs.
+        The options are those git is given, as given, without interpreting them, also one by one in their order. The env
+        vars are those this git sets, each with the type that ``GitEnvVars`` declares for it. ``effective_dir`` is where
+        every command of this git runs.
         Reading it never runs git. Implementations may cache it, as a ``Git`` doesn't change once made: an override
         makes a new ``Git``, with its own props.
 
         :return: a snapshot of this git's settings.
         :raises GitUnreadablePropsException: when a main option or an env var this git was given can't be read back
-            into ``GitOpts`` or ``GitEnvVars``. Running commands never raises it.
+            into ``GitReadOpts`` or ``GitEnvVars``, like an option git doesn't know. Running commands never raises it.
         """
         ...
 

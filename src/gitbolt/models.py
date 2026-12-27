@@ -858,82 +858,110 @@ class GitProps:
         ...     {"no_pager": True, "bare": None, "namespace": UNSET},
         ...     {"GIT_TRACE": True, "GIT_EDITOR": UNSET},
         ...     Path("repo"),
+        ...     [{"no_pager": True}],
         ... )
         >>> _props.opts
         {'no_pager': True}
         >>> _props.envs
         {'GIT_TRACE': True}
 
+      * The options one by one tell which came last, like ``-P`` after ``-p``:
+
+        >>> _props = GitProps(
+        ...     {"paginate": True, "no_pager": True}, {}, Path("repo"), [{"paginate": True}, {"no_pager": True}]
+        ... )
+        >>> _props.opts_in_order()
+        [{'paginate': True}, {'no_pager': True}]
+
       * Changing what was given, or what came back, changes nothing in the props:
 
-        >>> _opts: GitOpts = {"c": {"user.name": "Alice"}}
-        >>> _props = GitProps(_opts, {}, Path("repo"))
+        >>> _opts: GitReadOpts = {"c": {"user.name": "Alice"}}
+        >>> _props = GitProps(_opts, {}, Path("repo"), [_opts])
         >>> _opts["c"]["user.name"] = "Bob"
         >>> _props.opts["c"]["user.name"] = "Carol"
-        >>> _props.opts
-        {'c': {'user.name': 'Alice'}}
+        >>> _props.opts_in_order()[0]["c"]["user.name"] = "Dave"
+        >>> _props.opts, _props.opts_in_order()
+        ({'c': {'user.name': 'Alice'}}, [{'c': {'user.name': 'Alice'}}])
 
       * With no ``-C``, commands run in the start directory:
 
-        >>> GitProps({}, {}, Path("repo")).effective_dir == Path("repo")
+        >>> GitProps({}, {}, Path("repo"), []).effective_dir == Path("repo")
         True
 
       * Each ``-C`` moves on from the one before it, and an empty one doesn't move:
 
-        >>> GitProps({"C": [Path("a"), Path(""), Path("b")]}, {}, Path("repo")).effective_dir == Path("repo", "a", "b")
+        >>> _props = GitProps({"C": [Path("a"), Path(""), Path("b")]}, {}, Path("repo"), [])
+        >>> _props.effective_dir == Path("repo", "a", "b")
         True
 
       * An absolute ``-C`` starts again from itself:
 
         >>> _elsewhere = Path.cwd() / "elsewhere"
-        >>> GitProps({"C": [Path("a"), _elsewhere, Path("b")]}, {}, Path("repo")).effective_dir == _elsewhere / "b"
+        >>> GitProps({"C": [Path("a"), _elsewhere, Path("b")]}, {}, Path("repo"), []).effective_dir == _elsewhere / "b"
         True
 
       * A relative start directory gives a relative result, left unresolved:
 
-        >>> GitProps({"C": [Path("..")]}, {}, Path(".")).effective_dir == Path("..")
+        >>> GitProps({"C": [Path("..")]}, {}, Path("."), []).effective_dir == Path("..")
         True
 
       * Arguments of the wrong type are refused:
 
-        >>> GitProps(["--no-pager"], {}, Path("repo"))
+        >>> GitProps(["--no-pager"], {}, Path("repo"), [])
         Traceback (most recent call last):
         TypeError: GitProps opts must be a dict, not list.
-        >>> GitProps({}, [], Path("repo"))
+        >>> GitProps({}, [], Path("repo"), [])
         Traceback (most recent call last):
         TypeError: GitProps envs must be a dict, not list.
-        >>> GitProps({}, {}, "repo")
+        >>> GitProps({}, {}, "repo", [])
         Traceback (most recent call last):
         TypeError: GitProps start_dir must be a Path, not str.
+        >>> GitProps({}, {}, Path("repo"), {"no_pager": True})
+        Traceback (most recent call last):
+        TypeError: GitProps opts_in_order must be a list, not dict.
+        >>> GitProps({}, {}, Path("repo"), ["--no-pager"])
+        Traceback (most recent call last):
+        TypeError: GitProps opts_in_order[0] must be a dict, not str.
     """
 
-    def __init__(self, opts: GitOpts, envs: GitEnvVars, start_dir: Path) -> None:
+    def __init__(
+        self, opts: GitReadOpts, envs: GitEnvVars, start_dir: Path, opts_in_order: list[GitReadOpts]
+    ) -> None:
         """
         Make the props of a ``Git`` from what it will be run with.
 
-        Only checks the argument types and deep-copies ``opts`` and ``envs``. Nothing is derived here.
+        Only checks the argument types and deep-copies ``opts``, ``envs`` and ``opts_in_order``. Nothing is derived
+        here.
 
-        :param opts: the main options git will apply, in effect.
+        :param opts: the main options git is given.
         :param envs: the git environment variables the ``Git`` sets.
         :param start_dir: the directory where the ``Git``'s commands start, before any ``-C``. ``Path(".")`` is the
             current working directory.
-        :raises TypeError: when ``opts`` or ``envs`` is not a ``dict``, or ``start_dir`` is not a ``Path``.
+        :param opts_in_order: the same main options one by one, in the order git is given them, each as the
+            ``GitReadOpts`` that it alone gives.
+        :raises TypeError: when ``opts`` or ``envs`` is not a ``dict``, ``start_dir`` is not a ``Path``, or
+            ``opts_in_order`` is not a ``list`` of ``dict``.
         """
         _require_type("opts", opts, dict)
         _require_type("envs", envs, dict)
         _require_type("start_dir", start_dir, Path)
+        _require_type("opts_in_order", opts_in_order, list)
+        for index, entry in enumerate(opts_in_order):
+            _require_type(f"opts_in_order[{index}]", entry, dict)
         self._given_opts = _deep_copy(opts)
         self._given_envs = _deep_copy(envs)
         self._start_dir = start_dir
+        self._given_opts_in_order = _deep_copy(opts_in_order)
 
     @property
-    def opts(self) -> GitOpts:
+    def opts(self) -> GitReadOpts:
         """
-        Get the main options git will apply.
+        Get the main options git is given, as given.
 
-        The props of a ``Git`` read them from the command line git gets, so they are combined as git combines them: a
-        single-valued option takes its last value, ``-c`` and ``--config-env`` add up key by key, every ``-C`` is kept
-        in order, ``-p``/``-P`` take the last one, and nothing after the first ``--list-cmds`` applies. An override
+        Nothing is interpreted: what git makes of the options is left to git and to derived values like
+        ``effective_dir``. An option given again holds its later value, every ``-C`` is kept in order, and ``-c`` and
+        ``--config-env`` each hold their keys, a key given again holding its later value. Options that git would take
+        as one setting, like ``-p`` and ``-P``, are both kept: ``opts_in_order()`` tells which came last. An override
         can't remove an option given as raw text, so it is still here. Options that are ``None`` or ``Unset`` are left
         out.
 
@@ -942,6 +970,20 @@ class GitProps:
         :return: the main options, without those that are ``None`` or ``Unset``.
         """
         return _deep_copy(self._set_opts)
+
+    def opts_in_order(self) -> list[GitReadOpts]:
+        """
+        Get the main options git is given one by one, in the order git is given them.
+
+        Each one is the ``GitReadOpts`` that its option alone gives, so a later one tells which of two options came
+        last, like ``-p`` and ``-P``, or a ``-c`` and a ``--config-env`` of the same key. Options that are ``None`` or
+        ``Unset`` are left out.
+
+        Each call gives new deep copies: changing them changes neither these props nor the ``Git``.
+
+        :return: the main options one by one, in order.
+        """
+        return _deep_copy(self._set_opts_in_order)
 
     @property
     def envs(self) -> GitEnvVars:
@@ -981,11 +1023,19 @@ class GitProps:
         return self._start_dir.joinpath(*cap_c)
 
     @cached_property
-    def _set_opts(self) -> GitOpts:
+    def _set_opts(self) -> GitReadOpts:
         """
         Get the given options without those that are ``None`` or ``Unset``, computed once.
         """
-        return cast(GitOpts, _without_unset(self._given_opts))
+        return cast(GitReadOpts, _without_unset(self._given_opts))
+
+    @cached_property
+    def _set_opts_in_order(self) -> list[GitReadOpts]:
+        """
+        Get the given options one by one without those that are ``None`` or ``Unset``, computed once.
+        """
+        entries = (_without_unset(entry) for entry in self._given_opts_in_order)
+        return [cast(GitReadOpts, entry) for entry in entries if entry]
 
     @cached_property
     def _set_envs(self) -> GitEnvVars:

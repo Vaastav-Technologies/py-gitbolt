@@ -139,28 +139,49 @@ class TestRawSettingsStay:
 
 class TestPagerSwitches:
     """
-    D2: ``-p`` and ``-P`` are one setting, and the one given last wins.
+    ``-p`` and ``-P`` are both kept, as given, and the side given last comes last in ``opts_in_order()``.
     """
 
     @pytest.mark.parametrize(
-        "raw, override, prefer_cli, expected",
+        "raw, override, prefer_cli, in_order",
         [
-            (["-P"], {"paginate": True}, False, {"paginate": True}),
-            (["-P"], {"paginate": True}, True, {"no_pager": True}),
-            (["-p"], {"no_pager": True}, False, {"no_pager": True}),
-            (["-p"], {"no_pager": True}, True, {"paginate": True}),
+            (
+                ["-P"],
+                {"paginate": True},
+                False,
+                [{"no_pager": True}, {"paginate": True}],
+            ),
+            (
+                ["-P"],
+                {"paginate": True},
+                True,
+                [{"paginate": True}, {"no_pager": True}],
+            ),
+            (
+                ["-p"],
+                {"no_pager": True},
+                False,
+                [{"paginate": True}, {"no_pager": True}],
+            ),
+            (
+                ["-p"],
+                {"no_pager": True},
+                True,
+                [{"no_pager": True}, {"paginate": True}],
+            ),
         ],
     )
-    def test_the_last_one_wins(
-        self, raw: list[str], override: Any, prefer_cli: bool, expected: Any
+    def test_both_are_kept_and_the_side_given_last_comes_last(
+        self, raw: list[str], override: Any, prefer_cli: bool, in_order: Any
     ):
         git = CLISimpleGitCommand(opts=raw, prefer_cli=prefer_cli).git_opts_override(
             **override
         )
-        assert git.props.opts == expected
+        assert git.props.opts == {"paginate": True, "no_pager": True}
+        assert git.props.opts_in_order() == in_order
 
 
-class TestWhatGitDoesntApplyIsLeftOut:
+class TestOptsAreWhatGitIsGiven:
     def test_a_false_flag(self):
         """
         #31: a ``False`` flag gives git nothing.
@@ -186,15 +207,30 @@ class TestWhatGitDoesntApplyIsLeftOut:
             "list_cmds": ["main", "others"]
         }
 
-    def test_nothing_after_list_cmds(self):
+    def test_options_after_list_cmds_are_read_too(self):
         """
-        #33: git lists the commands and exits at ``--list-cmds``, so what comes after it doesn't apply.
+        What git makes of the options after ``--list-cmds`` is left to git: they are given to it, so they are read.
         """
         git = CLISimpleGitCommand(
             opts=["--no-pager", "--list-cmds=main", "--bare", "-C", "a"]
         )
-        assert git.props.opts == {"no_pager": True, "list_cmds": ["main"]}
-        assert git.props.effective_dir == git.root_dir
+        assert git.props.opts == {
+            "no_pager": True,
+            "list_cmds": ["main"],
+            "bare": True,
+            "C": [Path("a")],
+        }
+        assert git.props.effective_dir == git.root_dir / "a"
+
+    def test_options_an_override_cant_set_are_read(self):
+        git = CLISimpleGitCommand(
+            opts=["--shallow-file", "f", "--no-literal-pathspecs", "--exec-path"]
+        )
+        assert git.props.opts == {
+            "shallow_file": Path("f"),
+            "no_literal_pathspecs": True,
+            "exec_path": True,
+        }
 
 
 class TestEffectiveDir:
@@ -287,18 +323,18 @@ class TestPropsAreCached:
 
 
 class TestUnreadableSettings:
-    def test_an_option_without_a_field_raises(self):
-        git = CLISimpleGitCommand(opts=["--shallow-file", "f"])
+    def test_an_option_git_doesnt_know_raises(self):
+        git = CLISimpleGitCommand(opts=["--frobnicate"])
         with pytest.raises(GitUnreadablePropsException) as raised:
             _ = git.props
         assert (
             str(raised.value)
-            == "Can't read '--shallow-file' back into props: GitOpts has no field for it."
+            == "Can't read '--frobnicate' back into props: git has no such main option."
         )
         assert raised.value.exit_code == ERR_INVALID_USAGE
 
     def test_commands_still_run(self):
-        git = CLISimpleGitCommand(opts=["--shallow-file", "f"])
+        git = CLISimpleGitCommand(envs={"GIT_TERMINAL_PROMPT": "maybe"})
         with pytest.raises(GitUnreadablePropsException):
             _ = git.props
         assert git.version().version() == SimpleGitCommand().version().version()
@@ -332,7 +368,7 @@ class TestUnreadableSettings:
         SimpleGitCommand().git_opts_override(
             bare=False, literal_pathspecs=True, icase_pathspecs=True
         ),
-        CLISimpleGitCommand(opts=["-c", "-C", "-C", "x", "--no-pager"]),
+        CLISimpleGitCommand(opts=["--namespace", "-C", "-C", "x", "--no-pager"]),
         CLISimpleGitCommand(
             opts=["-c", "a.b=1", "-P"], prefer_cli=True
         ).git_opts_override(c={"a.b": "2"}, paginate=True),

@@ -45,7 +45,7 @@ from gitbolt.subprocess.ls_tree import (
 from gitbolt.subprocess.runner import GitCommandRunner
 from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars, GitProps
 from gitbolt.subprocess.utils.envs import parse_git_envs
-from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args, parse_git_main_opts
+from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args, git_read_opts_combine, read_git_main_opts
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
 from gitbolt.subprocess.constants import (
@@ -367,12 +367,16 @@ class GitCommand(Git, ABC):
 
         Examples:
 
-          * The options come back as git reads them, so the last of ``-p`` and ``-P`` wins:
+          * The options come back as given, ``-p`` and ``-P`` both, and in order the preferred side comes last:
 
             >>> import gitbolt
-            >>> _git = gitbolt.get_git_command(Path("repo"), opts=["--paginate"], prefer_cli=True)
-            >>> _git.git_opts_override(no_pager=True).props.opts
-            {'paginate': True}
+            >>> _props = gitbolt.get_git_command(Path("repo"), opts=["--paginate"], prefer_cli=True).git_opts_override(
+            ...     no_pager=True
+            ... ).props
+            >>> _props.opts
+            {'no_pager': True, 'paginate': True}
+            >>> _props.opts_in_order()
+            [{'no_pager': True}, {'paginate': True}]
 
           * The env vars come back with their declared types:
 
@@ -399,10 +403,12 @@ class GitCommand(Git, ABC):
         :raises GitUnreadablePropsException: when a main option or env var can't be read back.
         """
         start_dir = self._start_dir()
+        opts_in_order = read_git_main_opts(self.build_main_cmd_args())
         return GitProps(
-            parse_git_main_opts(self.build_main_cmd_args()),
+            git_read_opts_combine(opts_in_order),
             parse_git_envs(self.build_git_envs() or {}),
             Path(".") if start_dir is None else start_dir,
+            opts_in_order,
         )
 
     # endregion

@@ -31,6 +31,7 @@ from gitbolt.behavior import LENIENT_ENV_VAR as LENIENT_ENV_VAR
 
 # region models related imports
 from gitbolt.models import GitProps as GitProps
+from gitbolt.models import GitReadOpts as GitReadOpts
 # endregion
 
 
