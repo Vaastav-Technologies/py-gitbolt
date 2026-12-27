@@ -239,7 +239,7 @@ def git_main_opts_cap_c_indices(main_opts: Sequence[str]) -> list[int]:
     while i < len(main_opts):
         opt = main_opts[i]
         has_value = i + 1 < len(main_opts)
-        if opt == GIT_MAIN_OPT_CLI_NAMES["C"] and has_value:
+        if opt == GIT_MAIN_OPT_CLI_NAMES.C and has_value:
             indices.append(i)
         i += 2 if opt in GIT_MAIN_OPTS_WITH_VALUE else 1
     return indices
