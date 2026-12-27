@@ -565,15 +565,17 @@ class UtilAddArgsValidator(AddArgsValidator):
         >>> UtilAddArgsValidator().validate_chmod_arg('bad') # type: ignore[arg-type] # expected Literal[+x, -x] provided str
         Traceback (most recent call last):
         gitbolt.exceptions.GitExitingException: ValueError: Unexpected chmod value. Choose from '+x' and '-x'.
+        >>> UtilAddArgsValidator().validate_chmod_arg('')  # type: ignore[arg-type]
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitExitingException: ValueError: Unexpected chmod value. Choose from '+x' and '-x'.
         """
-        if chmod:
-            if chmod not in ("+x", "-x"):
-                errmsg = errmsg_creator.errmsg_for_choices(
-                    emphasis="chmod", choices=["+x", "-x"]
-                )
-                raise GitExitingException(
-                    errmsg, exit_code=ERR_INVALID_USAGE
-                ) from ValueError(errmsg)
+        if chmod is not None and chmod not in ("+x", "-x"):
+            errmsg = errmsg_creator.errmsg_for_choices(
+                emphasis="chmod", choices=["+x", "-x"]
+            )
+            raise GitExitingException(
+                errmsg, exit_code=ERR_INVALID_USAGE
+            ) from ValueError(errmsg)
 
     # endregion
 
