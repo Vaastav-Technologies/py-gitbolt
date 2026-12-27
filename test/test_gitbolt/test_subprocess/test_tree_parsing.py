@@ -6,6 +6,7 @@ Tests for reading trees in a ``git cat-file --batch`` session, in sha1 and sha25
 """
 
 from collections.abc import Iterator
+from io import BytesIO
 from itertools import islice
 from pathlib import Path
 from typing import Literal
@@ -16,8 +17,8 @@ from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR
 from gitbolt.exceptions import GitExitingException
 from gitbolt.subprocess.base import GitSession
 from gitbolt.subprocess.impl.simple import SimpleGitCommand
-from gitbolt.subprocess.utils.session import cat_file_blob_content, cat_file_commit_data, cat_file_tree_content, \
-    cat_file_tree_data, mktree_tree_data_make, parse_cat_file_tree
+from gitbolt.subprocess.utils.session import cat_file_blob_content, cat_file_commit_data, cat_file_read, \
+    cat_file_tree_content, cat_file_tree_data, mktree_tree_data_make, parse_cat_file_tree
 
 MAX_ENTRIES = 10
 """More entries than any tree here has, so that a parser that never ends fails its test rather than hang it."""
@@ -93,6 +94,40 @@ def test_tree_content_makes_the_same_tree(ses: GitSession, tree: bytes) -> None:
 
 def test_empty_tree_has_no_entries(git: SimpleGitCommand, ses: GitSession) -> None:
     assert list(cat_file_tree_data(ses.commands.cat_file, run(git, "mktree"))) == []
+
+
+@pytest.mark.parametrize("name", [b"0" * 39 + b"1", b"HEAD:my missing file"])
+def test_missing_object_leaves_session_in_step(git: SimpleGitCommand, ses: GitSession, name: bytes) -> None:
+    blob = write(git, b"next")
+    with pytest.raises(GitExitingException, match=name.decode() + " missing"):
+        cat_file_blob_content(ses.commands.cat_file, name)
+
+    assert cat_file_blob_content(ses.commands.cat_file, blob) == b"next"
+
+
+def test_ambiguous_object_has_no_body() -> None:
+    stream = BytesIO(b"next response\n")
+    with pytest.raises(GitExitingException, match="abcd ambiguous"):
+        cat_file_read(stream, b"abcd ambiguous\n")
+
+    assert stream.tell() == 0
+
+
+def test_exited_cat_file_names_the_request(ses: GitSession) -> None:
+    process = ses.commands.cat_file
+    process.terminate()
+    process.wait(timeout=5)
+    with pytest.raises(GitExitingException, match="HEAD:some file"):
+        cat_file_blob_content(process, b"HEAD:some file")
+
+
+@pytest.mark.parametrize("content", [b"", b"not a tree"])
+def test_blob_is_not_a_tree(git: SimpleGitCommand, ses: GitSession, content: bytes) -> None:
+    blob = write(git, content)
+    with pytest.raises(GitExitingException, match="tree.*blob"):
+        list(cat_file_tree_data(ses.commands.cat_file, blob))
+
+    assert cat_file_blob_content(ses.commands.cat_file, blob) == content
 
 
 def test_session_is_in_step_after_reading_a_tree(git: SimpleGitCommand, ses: GitSession, tree: bytes) -> None:

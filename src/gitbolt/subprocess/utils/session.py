@@ -55,7 +55,7 @@ def cat_file_blob_content(
     :param blob_hash: hash to be read from cat-file.
     :param require_type: Optional git object type for validation.
     :return: contents of blob hash in bytes.
-    :raises GitExitingException: when the found object type is not the required type.
+    :raises GitExitingException: when the lookup fails or the object is not of the required type.
     """
     obj_hash, typ, _, blob_content = cat_file_data(cat_file_popen, blob_hash)
     if require_type and typ != require_type:
@@ -75,16 +75,23 @@ def cat_file_data(cat_file_popen: subprocess.Popen[bytes], blob_hash: bytes) -> 
     :param cat_file_popen: long-running ``git cat-file --batch`` process in bytes mode and pipes its stdin and stdout.
     :param blob_hash: hash to be read from cat-file.
     :return: (hash, type, size, content) of the read stream.
+    :raises GitExitingException: when the name is missing or ambiguous or the batch process exits early.
     """
     write_obj = blob_hash + b"\n"
     cat_file_popen_stdin: IO[bytes] = cast(IO[bytes], cat_file_popen.stdin)  # stdin is assumed to be piped
     cat_file_popen_stdout: IO[bytes] = cast(IO[bytes], cat_file_popen.stdout)  # stdout is assumed to be piped
-    cat_file_popen_stdin.write(write_obj)
-    cat_file_popen_stdin.flush()
-    header = cat_file_popen_stdout.readline()
-    obj, typ, size, blob_content = cat_file_read(cat_file_popen_stdout, header)
-    cat_file_popen_stdout.read(1)
-    return obj, typ, size, blob_content
+    try:
+        cat_file_popen_stdin.write(write_obj)
+        cat_file_popen_stdin.flush()
+        header = cat_file_popen_stdout.readline()
+        if not header.endswith(b"\n"):
+            raise EOFError
+        result = cat_file_read(cat_file_popen_stdout, header)
+        if cat_file_popen_stdout.read(1) != b"\n":
+            raise EOFError
+    except (OSError, EOFError) as err:
+        raise GitExitingException(f"git cat-file failed while reading {blob_hash!r}") from err
+    return result
 
 
 def cat_file_read(stream: IO[bytes], header: bytes) -> tuple[bytes, bytes, bytes, bytes]:
@@ -98,7 +105,12 @@ def cat_file_read(stream: IO[bytes], header: bytes) -> tuple[bytes, bytes, bytes
     :param stream: stream to read ``git cat-file --batch`` bytes from.
     :param header: the header line of ``git cat-file --batch``.
     :returns: (hash, type, size, content) of the read stream.
+    :raises GitExitingException: when git reports the name as missing or ambiguous.
     """
+    # Error replies echo the whole name (which may contain spaces) and have no body or trailing separator.
+    status = header.removesuffix(b"\n")
+    if status.endswith((b" missing", b" ambiguous")):
+        raise GitExitingException(status.decode(errors="backslashreplace"), exit_code=ERR_INVALID_USAGE)
     obj, typ, size = header.split()
     blob_content: bytes = stream.read(int(size))
     return obj, typ, size, blob_content
@@ -204,7 +216,10 @@ def cat_file_tree_data(
     :raises GitExitingException: when ``tree_hash`` is not the hash of a valid git tree.
     """
     # cat-file answers with the full hex id, even when asked for an abbreviated one or a revision
-    tree_id, _, _, tree_content = cat_file_data(cat_file_popen, tree_hash)
+    tree_id, typ, _, tree_content = cat_file_data(cat_file_popen, tree_hash)
+    if typ != b"tree":
+        raise GitExitingException(f"Required Git object type: 'tree', found: '{typ.decode()}'",
+                                  exit_code=ERR_INVALID_USAGE) from ValueError(tree_hash)
     entries = parse_cat_file_tree(tree_content, id_size=len(tree_id) // 2)
     if not recursive:
         for mode, sha, name in entries:
