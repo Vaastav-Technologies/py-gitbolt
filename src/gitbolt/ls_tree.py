@@ -106,7 +106,7 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
         """
         require_type(tree_ish, "tree_ish", str, GitExitingException)
 
-        bool_keys: list[
+        bool_keys: tuple[
             Literal[
                 "d",
                 "r",
@@ -118,8 +118,9 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
                 "full_name",
                 "full_tree",
                 "name_status",
-            ]
-        ] = [
+            ],
+            ...,
+        ] = (
             "d",
             "r",
             "t",
@@ -130,7 +131,7 @@ class UtilLsTreeArgsValidator(LsTreeArgsValidator):
             "full_name",
             "full_tree",
             "name_status",
-        ]
+        )
 
         for key in bool_keys:
             if key in ls_tree_opts:
