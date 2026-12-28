@@ -75,6 +75,28 @@ class TestTheNamesCoverGitReadOpts:
         assert GIT_MAIN_OPT_FLAG_FIELDS | valued == set(GIT_MAIN_OPT_CLI_NAMES)
 
 
+class TestTheNamesAreAMappingOfTheFields:
+    def test_a_name_is_the_same_as_an_attribute_or_by_its_field(self):
+        for field in GIT_MAIN_OPT_CLI_NAMES:
+            assert GIT_MAIN_OPT_CLI_NAMES[field] == getattr(
+                GIT_MAIN_OPT_CLI_NAMES, field
+            )
+
+    def test_the_fields_go_in_their_declared_order(self):
+        assert list(GIT_MAIN_OPT_CLI_NAMES)[:3] == ["C", "c", "config_env"]
+        assert list(GIT_MAIN_OPT_CLI_NAMES)[-1] == "version"
+
+    def test_the_length_is_the_number_of_fields(self):
+        assert len(GIT_MAIN_OPT_CLI_NAMES) == len(GitReadOpts.__optional_keys__)
+
+    @pytest.mark.parametrize("name", ["frobnicate", "keys", "__len__", ""])
+    def test_a_name_that_isnt_a_field_is_no_key(self, name: str):
+        with pytest.raises(KeyError) as error:
+            GIT_MAIN_OPT_CLI_NAMES[name]
+        assert error.value.args == (name,)
+        assert name not in GIT_MAIN_OPT_CLI_NAMES
+
+
 class TestTheBuildersUseTheNames:
     @pytest.mark.parametrize(
         "field", sorted(GIT_MAIN_OPT_FLAG_FIELDS & GitOpts.__optional_keys__)

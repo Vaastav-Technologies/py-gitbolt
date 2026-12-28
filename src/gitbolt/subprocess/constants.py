@@ -6,8 +6,8 @@ constants wrt of git commands using subprocess.
 """
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, fields
-from typing import Final, cast
+from dataclasses import dataclass
+from typing import Final, cast, override
 import sys
 
 GIT_CMD: Final[str] = "git"
@@ -102,33 +102,33 @@ class GitMainOptCliNames(Mapping[str, str]):
     help: str = "--help"
     version: str = "--version"
 
+    @override
     def __getitem__(self, field: str) -> str:
         """
         Get the CLI name of the main option that ``field`` stands for.
 
+        It takes constant time: ``field`` is looked up in the dict of fields that ``dataclass`` builds once for the
+        class, and that keeps their order for ``__iter__``.
+
         :raises KeyError: when ``field`` isn't a field of ``GitReadOpts``.
         """
-        if field not in self._field_names():
+        if field not in self.__dataclass_fields__:
             raise KeyError(field)
         return cast(str, getattr(self, field))
 
+    @override
     def __iter__(self) -> Iterator[str]:
         """
         Go through the field names, in the order of the fields.
         """
-        return iter(self._field_names())
+        return iter(self.__dataclass_fields__)
 
+    @override
     def __len__(self) -> int:
         """
         Get the number of fields.
         """
-        return len(self._field_names())
-
-    def _field_names(self) -> tuple[str, ...]:
-        """
-        Get the names of the fields, in their order.
-        """
-        return tuple(field.name for field in fields(self))
+        return len(self.__dataclass_fields__)
 
 
 GIT_MAIN_OPT_CLI_NAMES: Final[GitMainOptCliNames] = GitMainOptCliNames()
