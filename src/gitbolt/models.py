@@ -435,6 +435,38 @@ class GitMainOptEnvVars(TypedDict, total=False):
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITICASEPATHSPECScode>`_.
     """
 
+    GIT_NO_LAZY_FETCH: Literal[0, 1] | bool | Unset
+    """
+    Don't fetch missing objects from a promisor remote on demand, as ``--no-lazy-fetch`` (``GitOpts.no_lazy_fetch``)
+    does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNOLAZYFETCHcode>`_.
+    """
+
+    GIT_OPTIONAL_LOCKS: Literal[0, 1] | bool | Unset
+    """
+    A false value skips the locks that are optional, as ``--no-optional-locks`` (``GitOpts.no_optional_locks``) does.
+    git takes them when it is unset.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITOPTIONALLOCKScode>`_.
+    """
+
+    GIT_EXEC_PATH: Path | Unset
+    """
+    Run git's programs (git-core executables) from this directory, as ``--exec-path=<path>`` (``GitOpts.exec_path``)
+    does. git ignores an empty one.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITEXECPATHcode>`_.
+    """
+
+    GIT_ATTR_SOURCE: str | Unset
+    """
+    Read gitattributes from this tree-ish instead of the working tree, as ``--attr-source`` (``GitOpts.attr_source``)
+    does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITATTRSOURCEcode>`_.
+    """
+
 
 class GitNetworkEnvVars(TypedDict, total=False):
     """
