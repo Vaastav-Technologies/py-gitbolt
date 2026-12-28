@@ -42,6 +42,8 @@ The words git reads as a boolean, in any case (``git_parse_maybe_bool_text()`` i
 """
 
 
+# TODO: move EnvVarKind, env_var_kind() and _flatten() to vt-commons, as other projects can read type annotations the
+#  same way.
 @dataclass(frozen=True)
 class EnvVarKind:
     """
@@ -94,6 +96,26 @@ def env_var_kind(annotation: Any) -> EnvVarKind:
 def _flatten(annotation: Any) -> set[Any]:
     """
     Get the members of a union, and the values of its ``Literal``s.
+
+    Examples:
+
+      * A union gives its members, written either way:
+
+        >>> _flatten(str | Path) == {str, Path}
+        True
+
+        >>> _flatten(Union[int, None]) == {int, type(None)}
+        True
+
+      * A ``Literal`` gives its values, also inside a union:
+
+        >>> _flatten(Literal[0, 1] | bool) == {0, 1, bool}
+        True
+
+      * Any other annotation is its only member:
+
+        >>> _flatten(Path) == {Path}
+        True
     """
     origin = get_origin(annotation)
     if origin in (Union, UnionType):
@@ -107,6 +129,26 @@ def _flatten(annotation: Any) -> set[Any]:
 def git_env_var_kinds() -> Mapping[str, EnvVarKind]:
     """
     Get what each ``GitEnvVars`` field accepts, by its name.
+
+    It is worked out once, as ``GitEnvVars`` doesn't change.
+
+    Examples:
+
+      * A path, text, or a flag that also takes numbers and a path:
+
+        >>> git_env_var_kinds()["GIT_DIR"]
+        EnvVarKind(text=False, path=True, flag=False, numbers=frozenset())
+
+        >>> git_env_var_kinds()["GIT_AUTHOR_NAME"]
+        EnvVarKind(text=True, path=False, flag=False, numbers=frozenset())
+
+        >>> git_env_var_kinds()["GIT_TRACE"]
+        EnvVarKind(text=False, path=True, flag=True, numbers=frozenset({0, 1, 2, 3, 4, 5, 6, 7, 8, 9}))
+
+      * Only the fields of ``GitEnvVars`` are keys, by their names:
+
+        >>> "GIT_FROBNICATE" in git_env_var_kinds()
+        False
 
     :return: the kinds of value of each field.
     """

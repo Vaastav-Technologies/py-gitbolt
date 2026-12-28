@@ -15,7 +15,7 @@ from vt.utils.errors.error_specs import ERR_INVALID_USAGE
 import gitbolt
 from gitbolt.exceptions import GitUnreadablePropsException
 from gitbolt.subprocess.impl.simple import CLISimpleGitCommand, SimpleGitCommand
-from gitbolt.subprocess.utils.main_cmd import parse_git_main_opts
+from gitbolt.subprocess.utils.main_cmd import parse_git_main_read_opts
 
 
 class TestOptsGiveBackTheOverrides:
@@ -411,6 +411,6 @@ def test_props_opts_are_what_unchecked_subcommands_give_git(git: SimpleGitComman
     ``props.opts`` is read from the same main options that an unchecked subcommand gives git.
     """
     assert (
-        parse_git_main_opts(git.subcmd_unchecked().git_main_cmd_args())
+        parse_git_main_read_opts(git.subcmd_unchecked().git_main_cmd_args())
         == git.props.opts
     )
