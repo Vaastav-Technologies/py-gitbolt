@@ -409,6 +409,36 @@ class TestThePagerIsWhatGitUses:
         assert self._git_var_pager(git) == git.props.pager
 
 
+class TestLiteralPathspecsAreWhatGitUses:
+    """
+    ``literal_pathspecs`` agrees with how git matches ``*.txt``: literally, it matches no file.
+    """
+
+    @pytest.mark.parametrize(
+        "make_git, literal",
+        [
+            (lambda git: git, None),
+            (lambda git: git.git_envs_override(GIT_LITERAL_PATHSPECS=True), True),
+            (lambda git: git.git_opts_override(literal_pathspecs=True), True),
+            (
+                lambda git: git.git_envs_override(GIT_LITERAL_PATHSPECS=False),
+                False,
+            ),
+        ],
+    )
+    def test_a_glob_matches_only_when_not_literal(
+        self, repo_local: Path, make_git: Any, literal: bool | None
+    ):
+        (repo_local / "a.txt").write_text("a")
+        SimpleGitCommand(repo_local).add_subcmd().add("a.txt")
+        git = make_git(SimpleGitCommand(repo_local))
+        listed = (
+            git.subcmd_unchecked().run(["ls-files", "--", "*.txt"], text=True).stdout
+        )
+        assert git.props.literal_pathspecs is literal
+        assert (listed.strip() == "") is bool(literal)
+
+
 class TestPropsAreCached:
     def test_each_read_gives_the_same_props(self):
         git = SimpleGitCommand().git_opts_override(no_pager=True)

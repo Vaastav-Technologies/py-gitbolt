@@ -1333,6 +1333,111 @@ class GitProps:
                     pager = env_value if isinstance(env_value, str) else None
         return pager
 
+    # region derived pathspec settings
+    @cached_property
+    def literal_pathspecs(self) -> bool | None:
+        """
+        Tell whether git will take every pathspec literally, as ``--literal-pathspecs``, ``--no-literal-pathspecs`` and
+        ``GIT_LITERAL_PATHSPECS`` set it.
+
+        The last of the two options wins over the env var. git refuses it together with any other of the pathspec
+        settings below. ``None`` leaves it to the environment git inherits, without which it is off.
+
+        Examples:
+
+          * Nothing set, the env var, and the options that win over it:
+
+            >>> GitProps({}, {}, Path("repo"), []).literal_pathspecs is None
+            True
+
+            >>> GitProps({}, {"GIT_LITERAL_PATHSPECS": 1}, Path("repo"), []).literal_pathspecs
+            True
+
+            >>> _opts: GitReadOpts = {"no_literal_pathspecs": True}
+            >>> GitProps(_opts, {"GIT_LITERAL_PATHSPECS": 1}, Path("repo"), [_opts]).literal_pathspecs
+            False
+
+            >>> _in_order: list[GitReadOpts] = [{"no_literal_pathspecs": True}, {"literal_pathspecs": True}]
+            >>> _opts = {"no_literal_pathspecs": True, "literal_pathspecs": True}
+            >>> GitProps(_opts, {}, Path("repo"), _in_order).literal_pathspecs
+            True
+
+        :return: whether it is on, or ``None`` when these props don't decide it.
+        """
+        return self._flag("GIT_LITERAL_PATHSPECS", {"literal_pathspecs": True, "no_literal_pathspecs": False})
+
+    @cached_property
+    def glob_pathspecs(self) -> bool | None:
+        """
+        Tell whether git will take every pathspec as a glob, as ``--glob-pathspecs`` and ``GIT_GLOB_PATHSPECS`` set it.
+
+        The option wins over the env var. git refuses it together with ``noglob_pathspecs`` or ``literal_pathspecs``.
+        ``None`` leaves it to the environment git inherits, without which it is off.
+
+        Examples:
+
+          * Nothing set, the env var, and the option that wins over it:
+
+            >>> GitProps({}, {}, Path("repo"), []).glob_pathspecs is None
+            True
+
+            >>> GitProps({}, {"GIT_GLOB_PATHSPECS": False}, Path("repo"), []).glob_pathspecs
+            False
+
+            >>> _opts: GitReadOpts = {"glob_pathspecs": True}
+            >>> GitProps(_opts, {"GIT_GLOB_PATHSPECS": 0}, Path("repo"), [_opts]).glob_pathspecs
+            True
+
+        :return: whether it is on, or ``None`` when these props don't decide it.
+        """
+        return self._flag("GIT_GLOB_PATHSPECS", {"glob_pathspecs": True})
+
+    @cached_property
+    def noglob_pathspecs(self) -> bool | None:
+        """
+        Tell whether git will take every pathspec literally but for its magic, as ``--noglob-pathspecs`` and
+        ``GIT_NOGLOB_PATHSPECS`` set it.
+
+        The option wins over the env var. git refuses it together with ``glob_pathspecs`` or ``literal_pathspecs``.
+        ``None`` leaves it to the environment git inherits, without which it is off.
+
+        Examples:
+
+          * Nothing set, and the env var:
+
+            >>> GitProps({}, {}, Path("repo"), []).noglob_pathspecs is None
+            True
+
+            >>> GitProps({}, {"GIT_NOGLOB_PATHSPECS": True}, Path("repo"), []).noglob_pathspecs
+            True
+
+        :return: whether it is on, or ``None`` when these props don't decide it.
+        """
+        return self._flag("GIT_NOGLOB_PATHSPECS", {"noglob_pathspecs": True})
+
+    @cached_property
+    def icase_pathspecs(self) -> bool | None:
+        """
+        Tell whether git will match every pathspec in any case, as ``--icase-pathspecs`` and ``GIT_ICASE_PATHSPECS``
+        set it.
+
+        The option wins over the env var. git refuses it together with ``literal_pathspecs``. ``None`` leaves it to
+        the environment git inherits, without which it is off.
+
+        Examples:
+
+          * Nothing set, and the option:
+
+            >>> GitProps({}, {}, Path("repo"), []).icase_pathspecs is None
+            True
+
+            >>> GitProps({"icase_pathspecs": True}, {}, Path("repo"), [{"icase_pathspecs": True}]).icase_pathspecs
+            True
+
+        :return: whether it is on, or ``None`` when these props don't decide it.
+        """
+        return self._flag("GIT_ICASE_PATHSPECS", {"icase_pathspecs": True})
+
     # endregion
 
     def _entries(self) -> list[Mapping[str, Any]]:
@@ -1346,6 +1451,20 @@ class GitProps:
         Get the value of the env var ``name`` that these props hold, or ``None``.
         """
         return cast(Mapping[str, Any], self._set_envs).get(name)
+
+    def _flag(self, env: str, sets: Mapping[str, bool]) -> bool | None:
+        """
+        Get the value that git ends up with for a switch that the env var ``env`` and the main options ``sets`` set:
+        each option in ``sets`` sets it to its value, the last one winning, or else the env var, read as a boolean, as
+        git does, or else ``None``.
+        """
+        env_value = self._env(env)
+        value = None if env_value is None else bool(env_value)
+        for entry in self._entries():
+            for field, to in sets.items():
+                if entry.get(field) is True:
+                    value = to
+        return value
 
     def _last(self, env: str, field: str) -> Any:
         """
