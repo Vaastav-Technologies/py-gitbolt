@@ -1470,6 +1470,178 @@ class GitProps:
         """
         return self._flag("GIT_ICASE_PATHSPECS", {"icase_pathspecs": True})
 
+    # region derived behaviour settings
+    @cached_property
+    def replace_objects(self) -> Literal[False] | None:
+        """
+        Tell whether git will use replacement refs: ``False`` when ``--no-replace-objects`` or
+        ``GIT_NO_REPLACE_OBJECTS`` is given.
+
+        git turns them off for ``GIT_NO_REPLACE_OBJECTS`` with any value, even ``0`` or ``false``, as it only checks
+        that it is set (``setup.c`` in git 2.53.0). Nothing these props hold turns them on, so ``None`` leaves it to
+        git: the ``core.useReplaceRefs`` config, or its default.
+
+        Examples:
+
+          * The option, or the env var with any value, turns them off:
+
+            >>> GitProps({"no_replace_objects": True}, {}, Path("repo"), [{"no_replace_objects": True}]).replace_objects
+            False
+
+            >>> GitProps({}, {"GIT_NO_REPLACE_OBJECTS": False}, Path("repo"), []).replace_objects
+            False
+
+          * Neither leaves it to git:
+
+            >>> GitProps({}, {}, Path("repo"), []).replace_objects is None
+            True
+
+        :return: ``False``, or ``None`` when these props don't decide it.
+        """
+        off = self._env("GIT_NO_REPLACE_OBJECTS") is not None or any(
+            entry.get("no_replace_objects") is True for entry in self._entries()
+        )
+        return False if off else None
+
+    @cached_property
+    def lazy_fetch(self) -> bool | None:
+        """
+        Tell whether git will fetch missing objects from a promisor remote on demand, as ``--no-lazy-fetch`` and
+        ``GIT_NO_LAZY_FETCH`` set it.
+
+        The option turns it off and wins over the env var, which turns it off when true. ``None`` leaves it to the
+        environment git inherits, without which it is on.
+
+        Examples:
+
+          * Nothing set, the env var either way, and the option that wins over it:
+
+            >>> GitProps({}, {}, Path("repo"), []).lazy_fetch is None
+            True
+
+            >>> GitProps({}, {"GIT_NO_LAZY_FETCH": 1}, Path("repo"), []).lazy_fetch
+            False
+
+            >>> GitProps({}, {"GIT_NO_LAZY_FETCH": 0}, Path("repo"), []).lazy_fetch
+            True
+
+            >>> _opts: GitReadOpts = {"no_lazy_fetch": True}
+            >>> GitProps(_opts, {"GIT_NO_LAZY_FETCH": 0}, Path("repo"), [_opts]).lazy_fetch
+            False
+
+        :return: whether it is on, or ``None`` when these props don't decide it.
+        """
+        no_lazy_fetch = self._flag("GIT_NO_LAZY_FETCH", {"no_lazy_fetch": True})
+        return None if no_lazy_fetch is None else not no_lazy_fetch
+
+    @cached_property
+    def optional_locks(self) -> bool | None:
+        """
+        Tell whether git will take the locks that are optional, as ``--no-optional-locks`` and ``GIT_OPTIONAL_LOCKS``
+        set it.
+
+        The option turns them off and wins over the env var. ``None`` leaves it to the environment git inherits,
+        without which they are on.
+
+        Examples:
+
+          * Nothing set, the env var, and the option that wins over it:
+
+            >>> GitProps({}, {}, Path("repo"), []).optional_locks is None
+            True
+
+            >>> GitProps({}, {"GIT_OPTIONAL_LOCKS": 0}, Path("repo"), []).optional_locks
+            False
+
+            >>> _opts: GitReadOpts = {"no_optional_locks": True}
+            >>> GitProps(_opts, {"GIT_OPTIONAL_LOCKS": 1}, Path("repo"), [_opts]).optional_locks
+            False
+
+        :return: whether they are on, or ``None`` when these props don't decide it.
+        """
+        return self._flag("GIT_OPTIONAL_LOCKS", {"no_optional_locks": False})
+
+    @cached_property
+    def advice(self) -> bool | None:
+        """
+        Tell whether git will show advice at all, as ``--no-advice`` and ``GIT_ADVICE`` set it.
+
+        The option turns it off and wins over the env var. Each piece of advice also has its own ``advice.*`` config,
+        which this doesn't read. ``None`` leaves it to the environment git inherits, without which it is on.
+
+        Examples:
+
+          * Nothing set, the env var, and the option that wins over it:
+
+            >>> GitProps({}, {}, Path("repo"), []).advice is None
+            True
+
+            >>> GitProps({}, {"GIT_ADVICE": 0}, Path("repo"), []).advice
+            False
+
+            >>> GitProps({"no_advice": True}, {"GIT_ADVICE": True}, Path("repo"), [{"no_advice": True}]).advice
+            False
+
+        :return: whether it is on, or ``None`` when these props don't decide it.
+        """
+        return self._flag("GIT_ADVICE", {"no_advice": False})
+
+    @cached_property
+    def exec_path(self) -> Path | None:
+        """
+        Get the directory git will run its programs (git-core executables) from, as ``--exec-path=<path>`` and
+        ``GIT_EXEC_PATH`` set it.
+
+        The last option wins over the env var. A relative one is relative to ``effective_dir``. ``None`` leaves it to
+        the environment git inherits, then to the directory git was built for, which ``Git.exec_path()`` asks git for.
+
+        Examples:
+
+          * The env var, and the option that wins over it:
+
+            >>> GitProps({}, {"GIT_EXEC_PATH": Path("a")}, Path("repo"), []).exec_path == Path("repo", "a")
+            True
+
+            >>> _opts: GitReadOpts = {"exec_path": Path("b")}
+            >>> GitProps(_opts, {"GIT_EXEC_PATH": Path("a")}, Path("repo"), [_opts]).exec_path == Path("repo", "b")
+            True
+
+          * Nothing set leaves it to git:
+
+            >>> GitProps({}, {}, Path("repo"), []).exec_path is None
+            True
+
+        :return: the directory, or ``None`` when these props don't set it.
+        """
+        exec_path = self._last("GIT_EXEC_PATH", "exec_path")
+        return None if exec_path is None else self.effective_dir / exec_path
+
+    @cached_property
+    def attr_source(self) -> str | None:
+        """
+        Get the tree-ish git will read gitattributes from, as ``--attr-source`` and ``GIT_ATTR_SOURCE`` set it.
+
+        The last option wins over the env var. It is returned as given. ``None`` leaves it to git: the ``attr.tree``
+        config, or else the working tree.
+
+        Examples:
+
+          * Nothing set, the env var, and the option that wins over it:
+
+            >>> GitProps({}, {}, Path("repo"), []).attr_source is None
+            True
+
+            >>> GitProps({}, {"GIT_ATTR_SOURCE": "HEAD"}, Path("repo"), []).attr_source
+            'HEAD'
+
+            >>> _opts: GitReadOpts = {"attr_source": "main"}
+            >>> GitProps(_opts, {"GIT_ATTR_SOURCE": "HEAD"}, Path("repo"), [_opts]).attr_source
+            'main'
+
+        :return: the tree-ish, or ``None`` when these props don't set it.
+        """
+        return self._last("GIT_ATTR_SOURCE", "attr_source")
+
     # endregion
 
     def _entries(self) -> list[Mapping[str, Any]]:

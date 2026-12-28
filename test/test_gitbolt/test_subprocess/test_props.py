@@ -439,6 +439,47 @@ class TestLiteralPathspecsAreWhatGitUses:
         assert (listed.strip() == "") is bool(literal)
 
 
+class TestDerivedBehaviourSettingsAreWhatGitUses:
+    """
+    The derived behaviour settings agree with what git itself does.
+    """
+
+    @pytest.mark.parametrize(
+        "make_git",
+        [
+            lambda git, path: git.git_opts_override(exec_path=path),
+            lambda git, path: git.git_envs_override(GIT_EXEC_PATH=path),
+        ],
+    )
+    def test_the_exec_path_is_what_git_reports(self, tmp_path: Path, make_git: Any):
+        git = make_git(SimpleGitCommand(tmp_path), tmp_path / "core")
+        assert git.props.exec_path == tmp_path / "core"
+        assert git.exec_path() == git.props.exec_path
+
+    @pytest.mark.parametrize(
+        "make_git",
+        [
+            lambda git: git.git_opts_override(no_replace_objects=True),
+            lambda git: git.git_envs_override(GIT_NO_REPLACE_OBJECTS=False),
+        ],
+    )
+    def test_without_replace_objects_git_ignores_replacements(
+        self, repo_local: Path, make_git: Any
+    ):
+        git = SimpleGitCommand(repo_local)
+        hash_object = git.writing_hash_object_subcmd()
+        original = hash_object.hash_object(stdin=b"original", w=True)
+        replacement = hash_object.hash_object(stdin=b"replacement", w=True)
+        git.subcmd_unchecked().run(["replace", original, replacement])
+        assert git.props.replace_objects is None
+        overridden = make_git(git)
+        assert overridden.props.replace_objects is False
+        shown = overridden.subcmd_unchecked().run(
+            ["cat-file", "-p", original], text=True
+        )
+        assert shown.stdout == "original"
+
+
 class TestPropsAreCached:
     def test_each_read_gives_the_same_props(self):
         git = SimpleGitCommand().git_opts_override(no_pager=True)
