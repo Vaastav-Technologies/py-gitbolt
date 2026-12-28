@@ -18,7 +18,10 @@ from gitbolt.subprocess.constants import (
     GIT_MAIN_OPT_FLAG_FIELDS,
 )
 from gitbolt.subprocess.impl.simple import CLISimpleGitCommand, SimpleGitCommand
-from gitbolt.subprocess.utils.main_cmd import parse_git_main_opts, read_git_main_opts
+from gitbolt.subprocess.utils.main_cmd import (
+    parse_git_main_read_opts,
+    read_git_main_read_opts,
+)
 
 _NAMES = GIT_MAIN_OPT_CLI_NAMES
 _ALIASES = GIT_MAIN_OPT_CLI_ALIASES
@@ -31,7 +34,7 @@ class TestEachOption:
         + [(alias, field) for field, alias in sorted(_ALIASES.items())],
     )
     def test_a_flag_is_true(self, flag: str, field: str):
-        assert parse_git_main_opts([flag]) == {field: True}
+        assert parse_git_main_read_opts([flag]) == {field: True}
 
     @pytest.mark.parametrize(
         "args, field, value",
@@ -51,19 +54,21 @@ class TestEachOption:
     def test_a_valued_option_takes_its_value_in_each_form(
         self, args: list[str], field: str, value: Any
     ):
-        assert parse_git_main_opts(args) == {field: value}
+        assert parse_git_main_read_opts(args) == {field: value}
 
     def test_a_bare_exec_path_is_get_exec_path(self):
-        assert parse_git_main_opts([_NAMES.exec_path]) == {"get_exec_path": True}
+        assert parse_git_main_read_opts([_NAMES.exec_path]) == {"get_exec_path": True}
 
     def test_a_bare_exec_path_and_one_with_a_path_are_both_kept(self):
-        assert parse_git_main_opts([_NAMES.exec_path, f"{_NAMES.exec_path}=/x"]) == {
+        assert parse_git_main_read_opts(
+            [_NAMES.exec_path, f"{_NAMES.exec_path}=/x"]
+        ) == {
             "get_exec_path": True,
             "exec_path": Path("/x"),
         }
 
     def test_a_single_valued_option_keeps_its_last_value(self):
-        assert parse_git_main_opts(
+        assert parse_git_main_read_opts(
             [_NAMES.namespace, "a", f"{_NAMES.namespace}=b"]
         ) == {"namespace": "b"}
 
@@ -77,10 +82,10 @@ class TestEachOption:
         ],
     )
     def test_c_sets_a_config_key(self, param: str, config: dict[str, Any]):
-        assert parse_git_main_opts([_NAMES.c, param]) == {"c": config}
+        assert parse_git_main_read_opts([_NAMES.c, param]) == {"c": config}
 
     def test_config_env_keeps_the_env_var_name(self):
-        assert parse_git_main_opts([f"{_NAMES.config_env}=a.b=ENV"]) == {
+        assert parse_git_main_read_opts([f"{_NAMES.config_env}=a.b=ENV"]) == {
             "config_env": {"a.b": "ENV"}
         }
 
@@ -88,7 +93,7 @@ class TestEachOption:
 class TestEveryOptionIsReadAsGiven:
     def test_c_adds_up_key_by_key_and_a_key_keeps_its_last_value(self):
         c = _NAMES.c
-        assert parse_git_main_opts([c, "a.b=1", c, "a.c=2", c, "a.b=5"]) == {
+        assert parse_git_main_read_opts([c, "a.b=1", c, "a.c=2", c, "a.b=5"]) == {
             "c": {"a.b": "5", "a.c": "2"}
         }
 
@@ -100,19 +105,19 @@ class TestEveryOptionIsReadAsGiven:
         ],
     )
     def test_c_and_config_env_are_kept_apart(self, args: list[str]):
-        assert parse_git_main_opts(args) == {
+        assert parse_git_main_read_opts(args) == {
             "c": {"a.b": "1"},
             "config_env": {"a.b": "ENV"},
         }
 
     def test_every_cap_c_is_kept_in_order_an_empty_one_too(self):
         cap_c = _NAMES.C
-        assert parse_git_main_opts([cap_c, "a", cap_c, "", cap_c, "b"]) == {
+        assert parse_git_main_read_opts([cap_c, "a", cap_c, "", cap_c, "b"]) == {
             "C": [Path("a"), Path(""), Path("b")]
         }
 
     def test_a_cap_c_that_is_another_options_value_isnt_a_directory(self):
-        assert parse_git_main_opts([_NAMES.namespace, "-C", "-C", "x"]) == {
+        assert parse_git_main_read_opts([_NAMES.namespace, "-C", "-C", "x"]) == {
             "namespace": "-C",
             "C": [Path("x")],
         }
@@ -126,10 +131,10 @@ class TestEveryOptionIsReadAsGiven:
         ],
     )
     def test_paginate_and_no_pager_are_both_kept(self, args: list[str]):
-        assert parse_git_main_opts(args) == {"paginate": True, "no_pager": True}
+        assert parse_git_main_read_opts(args) == {"paginate": True, "no_pager": True}
 
     def test_literal_and_no_literal_pathspecs_are_both_kept(self):
-        assert parse_git_main_opts(
+        assert parse_git_main_read_opts(
             [_NAMES.literal_pathspecs, _NAMES.no_literal_pathspecs]
         ) == {"literal_pathspecs": True, "no_literal_pathspecs": True}
 
@@ -146,16 +151,16 @@ class TestEveryOptionIsReadAsGiven:
         self, stop: str, field: str, value: Any
     ):
         cap_c = _NAMES.C
-        assert parse_git_main_opts([cap_c, "a", stop, cap_c, "b"]) == {
+        assert parse_git_main_read_opts([cap_c, "a", stop, cap_c, "b"]) == {
             "C": [Path("a"), Path("b")],
             field: value,
         }
 
     def test_an_empty_list_cmds_is_one_empty_group(self):
-        assert parse_git_main_opts([f"{_NAMES.list_cmds}="]) == {"list_cmds": [""]}
+        assert parse_git_main_read_opts([f"{_NAMES.list_cmds}="]) == {"list_cmds": [""]}
 
     def test_the_options_come_one_by_one_in_their_order(self):
-        assert read_git_main_opts(
+        assert read_git_main_read_opts(
             [_ALIASES["no_pager"], _NAMES.C, "a", _ALIASES["paginate"]]
         ) == [{"no_pager": True}, {"C": [Path("a")]}, {"paginate": True}]
 
@@ -163,7 +168,7 @@ class TestEveryOptionIsReadAsGiven:
 class TestRefusing:
     def test_message_names_the_value_and_the_reason(self):
         with pytest.raises(GitUnreadablePropsException) as e:
-            parse_git_main_opts(["--frobnicate"])
+            parse_git_main_read_opts(["--frobnicate"])
         assert (
             str(e.value)
             == "Can't read '--frobnicate' back into props: git has no such main option."
@@ -205,7 +210,7 @@ class TestRefusing:
     )
     def test_refuses_what_cant_be_read(self, args: list[str], value: str, reason: str):
         with pytest.raises(GitUnreadablePropsException) as e:
-            parse_git_main_opts(args)
+            parse_git_main_read_opts(args)
         assert (e.value.value, e.value.reason) == (value, reason)
 
 
@@ -235,7 +240,7 @@ class TestReadingWhatGitboltGives:
             icase_pathspecs=True,
             attr_source="HEAD",
         )
-        assert parse_git_main_opts(git.build_main_cmd_args()) == {
+        assert parse_git_main_read_opts(git.build_main_cmd_args()) == {
             "C": [Path("a"), Path("b")],
             "c": {"x.y": "1", "x.t": True, "x.e": ""},
             "config_env": {"x.z": "ENV"},
@@ -262,14 +267,14 @@ class TestReadingWhatGitboltGives:
             .git_opts_override(bare=True)
             .git_opts_override(bare=False)
         )
-        assert parse_git_main_opts(git.build_main_cmd_args()) == {}
+        assert parse_git_main_read_opts(git.build_main_cmd_args()) == {}
 
     @pytest.mark.parametrize("prefer_cli", [True, False])
     def test_an_override_cant_remove_a_raw_option(self, prefer_cli: bool):
         git = CLISimpleGitCommand(
             opts=[_NAMES.c, "a.b=1", _NAMES.bare], prefer_cli=prefer_cli
         ).git_opts_override(c={"a.b": UNSET}, bare=False)
-        assert parse_git_main_opts(git.build_main_cmd_args()) == {
+        assert parse_git_main_read_opts(git.build_main_cmd_args()) == {
             "c": {"a.b": "1"},
             "bare": True,
         }
@@ -288,5 +293,5 @@ class TestReadingWhatGitboltGives:
             opts=[_ALIASES["no_pager"]], prefer_cli=prefer_cli
         ).git_opts_override(paginate=True)
         args = git.build_main_cmd_args()
-        assert parse_git_main_opts(args) == {"paginate": True, "no_pager": True}
-        assert read_git_main_opts(args) == in_order
+        assert parse_git_main_read_opts(args) == {"paginate": True, "no_pager": True}
+        assert read_git_main_read_opts(args) == in_order
