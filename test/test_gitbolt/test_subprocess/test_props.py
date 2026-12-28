@@ -292,6 +292,26 @@ class TestEffectiveDir:
         )
         assert git.props.effective_dir == repo_local / prefix
 
+    def test_an_absolute_cap_c_is_where_git_starts_again(
+        self, tmp_path: Path, repo_local: Path
+    ):
+        """
+        git changes into each ``-C`` in turn, and an absolute one starts again from there. The first ``-C`` leads
+        outside the repository, so ``rev-parse`` works only if git follows the absolute one.
+        """
+        (tmp_path / "outside").mkdir()
+        (repo_local / "sub" / "inner").mkdir(parents=True)
+        git = SimpleGitCommand(tmp_path).git_opts_override(
+            C=[Path("outside"), repo_local / "sub", Path("inner")]
+        )
+        prefix = (
+            git.subcmd_unchecked()
+            .run(["rev-parse", "--show-prefix"], text=True)
+            .stdout.strip()
+        )
+        assert prefix == "sub/inner/"
+        assert git.props.effective_dir == repo_local / prefix
+
 
 class TestPropsAreCached:
     def test_each_read_gives_the_same_props(self):
@@ -299,16 +319,16 @@ class TestPropsAreCached:
         assert git.props is git.props
 
     @pytest.mark.parametrize(
-        "override",
+        "make_override",
         [
             lambda git: git.git_opts_override(bare=True),
             lambda git: git.git_envs_override(GIT_TRACE=True),
         ],
     )
-    def test_an_override_has_new_props_and_leaves_the_earlier_ones(self, override):
+    def test_an_override_has_new_props_and_leaves_the_earlier_ones(self, make_override):
         git = SimpleGitCommand().git_opts_override(no_pager=True)
         before = git.props
-        overridden = override(git)
+        overridden = make_override(git)
         assert overridden.props is not before
         assert overridden.props != before
         assert git.props is before
