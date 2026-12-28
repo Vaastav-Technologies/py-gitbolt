@@ -377,7 +377,8 @@ class GitMainOptEnvVars(TypedDict, total=False):
 
     Env vars mirroring: https://git-scm.com/docs/git#_other
 
-    Each one has the effect of the main option named in its docstring, which ``GitOpts`` holds. ``GIT_DIR`` and
+    Each one has the effect of the main option named in its docstring, which ``GitOpts`` or ``GitReadOpts`` holds.
+    The main option wins when both are given, as git sets the env var from it. ``GIT_DIR`` and
     ``GIT_WORK_TREE`` mirror main options too, but stay in ``GitRepoEnvVars``, as git documents them with the
     repository.
     """
@@ -387,6 +388,20 @@ class GitMainOptEnvVars(TypedDict, total=False):
     Ignore replacement refs when looking up objects, as ``--no-replace-objects`` (``GitOpts.no_replace_objects``) does.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNOREPLACEOBJECTScode>`_.
+    """
+
+    GIT_NAMESPACE: str | Unset
+    """
+    Work in the namespace ``refs/namespaces/<value>/``, as ``--namespace`` (``GitOpts.namespace``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNAMESPACEcode>`_.
+    """
+
+    GIT_SHALLOW_FILE: Path | Unset
+    """
+    Read the repository's shallow commits from this file, as ``--shallow-file`` (``GitReadOpts.shallow_file``) does.
+
+    It is undocumented, and git passes it to its own programs (``setup.c`` in git 2.53.0).
     """
 
 

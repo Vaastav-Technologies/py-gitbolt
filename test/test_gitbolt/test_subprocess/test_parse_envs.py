@@ -23,6 +23,8 @@ class TestConverting:
             ("GIT_AUTHOR_NAME", "Ann", "Ann"),
             ("GIT_AUTHOR_DATE", "1700000000 +0000", "1700000000 +0000"),
             ("GIT_DIR", "repo/.git", Path("repo/.git")),
+            ("GIT_NAMESPACE", "team", "team"),
+            ("GIT_SHALLOW_FILE", "shallow", Path("shallow")),
             ("GNUPGHOME", "gpg", Path("gpg")),
             ("GIT_TRACE", "1", 1),
             ("GIT_TRACE", "9", 9),
