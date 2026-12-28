@@ -12,6 +12,7 @@ from vt.utils.commons.commons.core_py import UNSET
 from vt.utils.errors.error_specs import ERR_DATA_FORMAT_ERR, ERR_INVALID_USAGE
 
 from gitbolt.exceptions import GitExitingException
+from gitbolt.subprocess.base import VersionCommand
 from gitbolt.subprocess.exceptions import GitCmdException
 from gitbolt.subprocess.impl.simple import SimpleGitCommand, CLISimpleGitCommand
 
@@ -1589,6 +1590,20 @@ class TestLsTreeSubcmd:
             with pytest.raises(GitExitingException) as e:
                 SimpleGitCommand().ls_tree_subcmd.ls_tree("HEAD", path=path)  # type: ignore[arg-type] # expects list[str], provided Any
             assert e.value.exit_code == ERR_DATA_FORMAT_ERR
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ("git version 2.50.1 (Apple Git-155)", ("2", "50", "1")),
+        ("git version 2.49.0", ("2", "49", "0")),
+        ("git version 2.48.1.windows.1", ("2", "48", "1", "windows", "1")),
+    ],
+)
+def test_semver(line, expected):
+    info = VersionCommand.VersionInfoForCmd(lambda: line)
+    assert info.semver() == expected
+    assert info.version() == line
 
 
 def test_version():
