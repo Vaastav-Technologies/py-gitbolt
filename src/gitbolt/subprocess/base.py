@@ -355,7 +355,7 @@ class VersionCommand(Version, GitSubcmdCommand, Protocol):
         def semver(self) -> tuple:
             if self._cache.semver is not None:
                 return self._cache.semver
-            t_ver = self.version().split()[-1].split(".")
+            t_ver = self.version().split()[2].split(".")
             return tuple(t_ver)
 
         @override
