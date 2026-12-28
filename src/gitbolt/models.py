@@ -405,6 +405,36 @@ class GitMainOptEnvVars(TypedDict, total=False):
     It is undocumented, and git passes it to its own programs (``setup.c`` in git 2.53.0).
     """
 
+    GIT_LITERAL_PATHSPECS: Literal[0, 1] | bool | Unset
+    """
+    Take every pathspec literally, as ``--literal-pathspecs`` (``GitOpts.literal_pathspecs``) does. A false value
+    turns it off, as ``--no-literal-pathspecs`` (``GitReadOpts.no_literal_pathspecs``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITLITERALPATHSPECScode>`_.
+    """
+
+    GIT_GLOB_PATHSPECS: Literal[0, 1] | bool | Unset
+    """
+    Take every pathspec as a glob, as ``--glob-pathspecs`` (``GitOpts.glob_pathspecs``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITGLOBPATHSPECScode>`_.
+    """
+
+    GIT_NOGLOB_PATHSPECS: Literal[0, 1] | bool | Unset
+    """
+    Take every pathspec literally but for its magic, as ``--noglob-pathspecs`` (``GitOpts.noglob_pathspecs``)
+    does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNOGLOBPATHSPECScode>`_.
+    """
+
+    GIT_ICASE_PATHSPECS: Literal[0, 1] | bool | Unset
+    """
+    Match every pathspec in any case, as ``--icase-pathspecs`` (``GitOpts.icase_pathspecs``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITICASEPATHSPECScode>`_.
+    """
+
 
 class GitNetworkEnvVars(TypedDict, total=False):
     """
