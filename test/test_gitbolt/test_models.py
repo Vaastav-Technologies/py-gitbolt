@@ -109,8 +109,15 @@ class TestGitPropsEffectiveDir:
             == tmp_path / "missing"
         )
 
-    def test_is_cached(self):
+    def test_is_computed_once(self):
+        """
+        Each computation builds a new ``Path``, as two equal ``GitProps`` show. So reading the same object twice from
+        one ``GitProps`` means it was computed once and kept.
+        """
         props = GitProps({"C": [Path("a")]}, {}, Path("repo"), [])
+        other = GitProps({"C": [Path("a")]}, {}, Path("repo"), [])
+        assert props.effective_dir == other.effective_dir
+        assert props.effective_dir is not other.effective_dir
         assert props.effective_dir is props.effective_dir
 
     def test_concurrent_first_reads_agree(self):

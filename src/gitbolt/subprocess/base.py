@@ -45,7 +45,7 @@ from gitbolt.subprocess.ls_tree import (
 from gitbolt.subprocess.runner import GitCommandRunner
 from gitbolt.models import GitOpts, GitLsTreeOpts, GitAddOpts, GitEnvVars, GitProps
 from gitbolt.subprocess.utils.envs import parse_git_envs
-from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args, git_read_opts_combine, read_git_main_opts
+from gitbolt.subprocess.utils.main_cmd import git_main_cmd_simple_flag_args, git_read_opts_combine, read_git_main_read_opts
 from gitbolt.subprocess.worktree import WorktreeCLIArgsBuilder
 from gitbolt.utils import merge_git_opts, merge_git_envs
 from gitbolt.subprocess.constants import (
@@ -401,7 +401,7 @@ class GitCommand(Git, ABC):
         :raises GitUnreadablePropsException: when a main option or env var can't be read back.
         """
         start_dir = self._start_dir()
-        opts_in_order = read_git_main_opts(self.build_main_cmd_args())
+        opts_in_order = read_git_main_read_opts(self.build_main_cmd_args())
         return GitProps(
             git_read_opts_combine(opts_in_order),
             parse_git_envs(self.build_git_envs() or {}),
