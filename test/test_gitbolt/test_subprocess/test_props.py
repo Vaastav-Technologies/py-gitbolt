@@ -375,6 +375,40 @@ class TestDerivedRepositorySettingsAreWhatGitUses:
         )
 
 
+class TestThePagerIsWhatGitUses:
+    """
+    ``pager`` agrees with ``git var GIT_PAGER``, which tells the pager command git would run.
+    """
+
+    @staticmethod
+    def _git_var_pager(git: SimpleGitCommand) -> str:
+        return (
+            git.subcmd_unchecked().run(["var", "GIT_PAGER"], text=True).stdout.strip()
+        )
+
+    def test_git_pager(self, repo_local: Path):
+        git = SimpleGitCommand(repo_local).git_envs_override(GIT_PAGER="my-pager")
+        assert git.props.pager == "my-pager"
+        assert self._git_var_pager(git) == git.props.pager
+
+    def test_core_pager(self, repo_local: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("GIT_PAGER", raising=False)
+        git = SimpleGitCommand(repo_local).git_opts_override(
+            c={"core.pager": "my-config-pager"}
+        )
+        assert git.props.pager == "my-config-pager"
+        assert self._git_var_pager(git) == git.props.pager
+
+    def test_git_pager_wins_over_core_pager(self, repo_local: Path):
+        git = (
+            SimpleGitCommand(repo_local)
+            .git_opts_override(c={"core.pager": "my-config-pager"})
+            .git_envs_override(GIT_PAGER="my-pager")
+        )
+        assert git.props.pager == "my-pager"
+        assert self._git_var_pager(git) == git.props.pager
+
+
 class TestPropsAreCached:
     def test_each_read_gives_the_same_props(self):
         git = SimpleGitCommand().git_opts_override(no_pager=True)

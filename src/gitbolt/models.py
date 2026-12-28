@@ -1219,6 +1219,92 @@ class GitProps:
 
     # endregion
 
+    # region derived pager settings
+    @cached_property
+    def paginate(self) -> bool | None:
+        """
+        Tell whether git will page its output, as ``-p`` (``--paginate``) and ``-P`` (``--no-pager``) set it.
+
+        The last of them wins, as both set one switch in git. ``None`` leaves it to git: the ``pager.<cmd>`` config,
+        or the command's own default. Either way, git pages only when its output goes to a terminal.
+
+        Examples:
+
+          * The last of ``-p`` and ``-P`` wins:
+
+            >>> _in_order: list[GitReadOpts] = [{"paginate": True}, {"no_pager": True}]
+            >>> GitProps({"paginate": True, "no_pager": True}, {}, Path("repo"), _in_order).paginate
+            False
+
+            >>> GitProps({"paginate": True}, {}, Path("repo"), [{"paginate": True}]).paginate
+            True
+
+          * Neither leaves it to git:
+
+            >>> GitProps({}, {}, Path("repo"), []).paginate is None
+            True
+
+        :return: whether git pages, or ``None`` when these props don't decide it.
+        """
+        paginate: bool | None = None
+        for entry in self._entries():
+            if entry.get("paginate") is True:
+                paginate = True
+            elif entry.get("no_pager") is True:
+                paginate = False
+        return paginate
+
+    @cached_property
+    def pager(self) -> str | None:
+        """
+        Get the pager command git will run when it pages, as ``GIT_PAGER`` and ``core.pager`` set it.
+
+        ``GIT_PAGER`` wins. Otherwise the last ``core.pager`` among ``-c`` and ``--config-env`` sets it, its name read
+        in any case, as git's config names are. ``--config-env`` takes it from the env var it names, so only one these
+        props hold counts. It is returned as given: git takes an empty one or ``cat`` for no pager (``git_pager()`` in
+        ``pager.c``). ``None`` leaves it to git: ``core.pager`` in its config files, then ``PAGER``, then its default.
+
+        Examples:
+
+          * ``GIT_PAGER`` wins over ``core.pager``:
+
+            >>> _opts: GitReadOpts = {"c": {"core.pager": "more"}}
+            >>> GitProps(_opts, {"GIT_PAGER": "less -R"}, Path("repo"), [_opts]).pager
+            'less -R'
+
+          * The last ``core.pager`` sets it, by ``-c`` or by ``--config-env``:
+
+            >>> _in_order: list[GitReadOpts] = [{"c": {"core.pager": "more"}}, {"c": {"Core.Pager": "most"}}]
+            >>> GitProps({"c": {"core.pager": "more", "Core.Pager": "most"}}, {}, Path("repo"), _in_order).pager
+            'most'
+
+            >>> _opts = {"config_env": {"core.pager": "GIT_EDITOR"}}
+            >>> GitProps(_opts, {"GIT_EDITOR": "vi"}, Path("repo"), [_opts]).pager
+            'vi'
+
+          * Nothing set leaves it to git:
+
+            >>> GitProps({}, {}, Path("repo"), []).pager is None
+            True
+
+        :return: the pager command, or ``None`` when these props don't set it.
+        """
+        git_pager = self._env("GIT_PAGER")
+        if git_pager is not None:
+            return cast(str, git_pager)
+        pager: str | None = None
+        for entry in self._entries():
+            for key, value in entry.get("c", {}).items():
+                if key.lower() == _CORE_PAGER:
+                    pager = value if isinstance(value, str) else None
+            for key, env_name in entry.get("config_env", {}).items():
+                if key.lower() == _CORE_PAGER:
+                    env_value = self._env(env_name)
+                    pager = env_value if isinstance(env_value, str) else None
+        return pager
+
+    # endregion
+
     def _entries(self) -> list[Mapping[str, Any]]:
         """
         Get the options one by one, in order, by their field names.
@@ -1263,6 +1349,12 @@ class GitProps:
         Get the given env vars without those that are ``None`` or ``Unset``, computed once.
         """
         return cast(GitEnvVars, _without_unset(self._given_envs))
+
+
+_CORE_PAGER: Final[str] = "core.pager"
+"""
+The config name of git's pager command, in lower case, as git compares config names in any case.
+"""
 
 
 def _require_type(param: str, value: object, expected: type) -> None:
