@@ -582,7 +582,7 @@ def git_main_opt_read(name: str, value: str | None) -> GitReadOpts:
     return cast(GitReadOpts, {field: _VALUE_READERS[field](value)})
 
 
-def read_git_main_opts(main_opts: Sequence[str]) -> list[GitReadOpts]:
+def read_git_main_read_opts(main_opts: Sequence[str]) -> list[GitReadOpts]:
     """
     Read git's main options, as given and in their order, each into the ``GitReadOpts`` that it alone gives.
 
@@ -592,12 +592,12 @@ def read_git_main_opts(main_opts: Sequence[str]) -> list[GitReadOpts]:
 
       * Each option is one entry, in the order given:
 
-        >>> read_git_main_opts(["-p", "-P", "--bare"])
+        >>> read_git_main_read_opts(["-p", "-P", "--bare"])
         [{'paginate': True}, {'no_pager': True}, {'bare': True}]
 
       * ``-c`` and ``--config-env`` stay apart:
 
-        >>> read_git_main_opts(["-c", "a.b=1", "--config-env", "a.b=ENV"])
+        >>> read_git_main_read_opts(["-c", "a.b=1", "--config-env", "a.b=ENV"])
         [{'c': {'a.b': '1'}}, {'config_env': {'a.b': 'ENV'}}]
 
     :param main_opts: git's main options, as on the command line.
@@ -658,6 +658,62 @@ def git_read_opts_combine(entries: Iterable[GitReadOpts]) -> GitReadOpts:
             else:
                 combined[field] = value
     return cast(GitReadOpts, combined)
+
+
+def parse_git_main_read_opts(main_opts: Sequence[str]) -> GitReadOpts:
+    """
+    Read git's main options into one ``GitReadOpts``, as given.
+
+    Every option is read, in order, and what git makes of them is left to git:
+
+    * an option given again takes its later value, but every ``-C`` is kept, in order, an empty one too;
+    * ``-c`` and ``--config-env`` each add a key, a key given again keeping its later value. They are kept apart, as
+      they are different options;
+    * ``-p`` and ``-P``, ``--literal-pathspecs`` and ``--no-literal-pathspecs`` are kept as given, also both;
+    * options after ``--list-cmds=``, ``--help`` or ``--version`` are read too.
+
+    ``read_git_main_read_opts()`` gives the options one by one, in their order.
+
+    Examples:
+
+      * No options give no ``GitReadOpts``:
+
+        >>> parse_git_main_read_opts([])
+        {}
+
+      * A ``-C`` that is the value of another option isn't a directory:
+
+        >>> _opts = parse_git_main_read_opts(["--namespace", "-C", "-C", "x"])
+        >>> _opts["namespace"], [str(_p) for _p in _opts["C"]]
+        ('-C', ['x'])
+
+      * ``-p`` and ``-P`` are both kept, as given:
+
+        >>> parse_git_main_read_opts(["-P", "--paginate"])
+        {'no_pager': True, 'paginate': True}
+
+      * ``-c`` and ``--config-env`` are kept apart:
+
+        >>> parse_git_main_read_opts(["-c", "a.b=1", "--config-env", "a.b=ENV"])
+        {'c': {'a.b': '1'}, 'config_env': {'a.b': 'ENV'}}
+
+      * Options after ``--list-cmds=`` are read too:
+
+        >>> parse_git_main_read_opts(["--bare", "--list-cmds=main,others", "--no-pager"])
+        {'bare': True, 'list_cmds': ['main', 'others'], 'no_pager': True}
+
+      * An option git doesn't know is refused:
+
+        >>> parse_git_main_read_opts(["--frobnicate"])
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--frobnicate' back into props: git has no such main option.
+
+    :param main_opts: git's main options, as on the command line.
+    :return: the options given.
+    :raises GitUnreadablePropsException: when an argument isn't a main option, git doesn't know it, or its value is
+        missing or refused.
+    """
+    return git_read_opts_combine(read_git_main_read_opts(main_opts))
 
 
 # endregion
