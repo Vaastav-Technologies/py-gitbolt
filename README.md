@@ -83,7 +83,7 @@ git = gitbolt.get_git()
 version_subcmd = git.version_subcmd
 add_subcmd = git.add_subcmd
 
-def method_which_only_adds_a_file(add_subcmd: gitbolt.base.Add):
+def method_which_only_adds_a_file(add_subcmd: gitbolt.Add):
     """
     This method only requires the `add` subcommand.
     """
@@ -241,9 +241,9 @@ git = git.git_opts_override(no_replace_objects=True)
 
 ```python
 from pathlib import Path
-from gitbolt.subprocess.impl.simple import SimpleGitCommand
+import gitbolt
 
-git = SimpleGitCommand()
+git = gitbolt.get_git_command()
 git = git.git_opts_override(no_replace_objects=True, git_dir=Path(), paginate=True)
 ```
 
@@ -311,21 +311,24 @@ git.subcmd_unchecked.run(['version']) # run the version subcommand.
 Introduced in `0.0.0.dev16` to:
 - Make communicable processes using `subprocess.Popen`.
 
-Get a long-running process and communicate with it for batching and faster operations.
+Send two requests to one Git process. This example creates a temporary repository
+and writes a blob from memory, so it works without an existing commit or file.
 
 ```python
-import gitbolt
-import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-git = gitbolt.get_git_command()
-with git.subcmd_unchecked.popen(["cat-file", "--batch-command"]) as cf:
-    cf.stdin.write(b"contents HEAD\n")
-    cf.stdin.flush()
-    header = cf.stdout.readline().strip()
-    print(f"HEADER: {header}", file=sys.stderr)
-    obj, typ, size = header.split()
-    print(cf.stdout.read(int(size)))
-    cf.stdout.readline()
+import gitbolt
+
+with TemporaryDirectory() as directory:
+    git = gitbolt.get_git_command(Path(directory)).subcmd_unchecked
+    git.run(["init", "--quiet"])
+    blob = git.run(["hash-object", "-w", "--stdin"], _input=b"hello").stdout.strip()
+    with git.popen(["cat-file", "--batch-command"]) as process:
+        output, error = process.communicate(b"info " + blob + b"\ncontents " + blob + b"\n")
+        assert process.returncode == 0, error
+        assert output.splitlines() == [blob + b" blob 5", blob + b" blob 5", b"hello"]
+        print(output.decode())
 ```
 
 Error handling and I/O management is left to the client/caller.
