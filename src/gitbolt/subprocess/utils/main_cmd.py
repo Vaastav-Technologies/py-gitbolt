@@ -5,7 +5,7 @@
 Utility functions related to processors specific to git commands using subprocess.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -14,8 +14,11 @@ from vt.utils.commons.commons.core_py import is_unset, not_none_not_unset, Unset
 from gitbolt.exceptions import GitUnreadablePropsException
 from gitbolt.models import GitReadOpts
 from gitbolt.subprocess.constants import (
+    GIT_MAIN_OPT_BARE_FORM_FIELDS,
+    GIT_MAIN_OPT_CLI_ALIASES,
     GIT_MAIN_OPT_CLI_NAMES,
     GIT_MAIN_OPT_EQUALS_VALUE_FIELDS,
+    GIT_MAIN_OPT_FLAG_FIELDS,
     GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS,
     GIT_MAIN_OPT_LIST_FIELDS,
     GIT_MAIN_OPT_DICT_FIELDS,
@@ -329,7 +332,9 @@ def git_main_opts_clean_cap_c(main_opts: list[str]) -> list[str]:
 UNREADABLE_NOT_AN_OPTION: Final[str] = (
     "git takes it for the subcommand, not for a main option"
 )
+UNREADABLE_UNKNOWN_OPTION: Final[str] = "git has no such main option"
 UNREADABLE_MISSING_VALUE: Final[str] = "it takes a value, and none is given"
+UNREADABLE_EQUALS_VALUE: Final[str] = "it takes its value after ="
 UNREADABLE_CONFIG_ENV: Final[str] = "git needs <name>=<envvar>, with an env var name"
 """
 The reasons given to ``GitUnreadablePropsException`` for main options that can't be read back.
@@ -342,6 +347,20 @@ GIT_MAIN_OPTS_WITH_EQUALS_VALUE: frozenset[str] = frozenset(
 The main git options that take their value after ``=`` (``--git-dir=<path>``), as git 2.53.0's ``handle_options()``
 reads them.
 """
+
+_FIELD_OF_NAME: Final[Mapping[str, str]] = {
+    **{
+        name: field
+        for field, name in GIT_MAIN_OPT_CLI_NAMES.items()
+        if field not in GIT_MAIN_OPT_BARE_FORM_FIELDS.values()
+    },
+    **{alias: field for field, alias in GIT_MAIN_OPT_CLI_ALIASES.items()},
+}
+"""
+The ``GitReadOpts`` field that each CLI name and alias of a main option stands for. A bare form, which shares its
+option's name, isn't one: ``git_main_opt_read()`` reads it from ``GIT_MAIN_OPT_BARE_FORM_FIELDS``.
+"""
+
 
 def git_main_opt_split(
     main_opts: Sequence[str], index: int
@@ -456,6 +475,142 @@ def git_config_env_split(param: str) -> tuple[str, str]:
     if not equals or not env_name:
         raise GitUnreadablePropsException(param, UNREADABLE_CONFIG_ENV)
     return key, env_name
+
+
+def _read_cap_c(value: str) -> list[Path]:
+    """
+    Read the value of a ``-C`` as the one path it adds.
+    """
+    return [Path(value)]
+
+
+def _read_config(value: str) -> dict[str, str | bool | None | Unset]:
+    """
+    Read the value of a ``-c`` as the one key it sets.
+    """
+    key, config_value = git_config_param_split(value)
+    return {key: config_value}
+
+
+def _read_config_env(value: str) -> dict[str, str]:
+    """
+    Read the value of a ``--config-env`` as the one key it sets, with the env var's name.
+    """
+    key, env_name = git_config_env_split(value)
+    return {key: env_name}
+
+
+def _read_list_cmds(value: str) -> list[str]:
+    """
+    Read the value of a ``--list-cmds`` as its groups.
+    """
+    return value.split(",")
+
+
+_VALUE_READERS: Final[Mapping[str, Callable[[str], Any]]] = {
+    "C": _read_cap_c,
+    "c": _read_config,
+    "config_env": _read_config_env,
+    "exec_path": Path,
+    "git_dir": Path,
+    "work_tree": Path,
+    "shallow_file": Path,
+    "namespace": str,
+    "attr_source": str,
+    "list_cmds": _read_list_cmds,
+}
+"""
+How the value of each ``GitReadOpts`` field that takes one is read: its keys are ``GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS``
+and ``GIT_MAIN_OPT_EQUALS_VALUE_FIELDS`` together.
+"""
+
+
+def git_main_opt_read(name: str, value: str | None) -> GitReadOpts:
+    """
+    Read one main option, as given, into the ``GitReadOpts`` that it alone gives.
+
+    Examples:
+
+      * A flag is ``True``:
+
+        >>> git_main_opt_read("-P", None)
+        {'no_pager': True}
+
+      * A ``-C`` gives its one path, and a ``-c`` its one key:
+
+        >>> git_main_opt_read("-C", "a") == {"C": [Path("a")]}
+        True
+
+        >>> git_main_opt_read("-c", "a.b=1")
+        {'c': {'a.b': '1'}}
+
+      * A bare ``--exec-path``, which prints a path and exits, is ``get_exec_path``, while one with a path is
+        ``exec_path``:
+
+        >>> git_main_opt_read("--exec-path", None)
+        {'get_exec_path': True}
+
+        >>> git_main_opt_read("--exec-path", "core") == {"exec_path": Path("core")}
+        True
+
+      * An option git doesn't know is refused:
+
+        >>> git_main_opt_read("--frobnicate", None)
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--frobnicate' back into props: git has no such main option.
+
+      * An option that takes its value only after ``=`` is refused without it:
+
+        >>> git_main_opt_read("--list-cmds", None)
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--list-cmds' back into props: it takes its value after =.
+
+    :param name: the option's name.
+    :param value: the option's value, or ``None`` when it is given without one.
+    :return: the field the option stands for, with the value the option gives it.
+    :raises GitUnreadablePropsException: when git doesn't know the option, or its value is missing or refused.
+    """
+    field = _FIELD_OF_NAME.get(name)
+    if field is None:
+        raise GitUnreadablePropsException(name, UNREADABLE_UNKNOWN_OPTION)
+    if field in GIT_MAIN_OPT_FLAG_FIELDS:
+        return cast(GitReadOpts, {field: True})
+    if value is None:
+        if field in GIT_MAIN_OPT_BARE_FORM_FIELDS:
+            return cast(GitReadOpts, {GIT_MAIN_OPT_BARE_FORM_FIELDS[field]: True})
+        raise GitUnreadablePropsException(name, UNREADABLE_EQUALS_VALUE)
+    return cast(GitReadOpts, {field: _VALUE_READERS[field](value)})
+
+
+def read_git_main_opts(main_opts: Sequence[str]) -> list[GitReadOpts]:
+    """
+    Read git's main options, as given and in their order, each into the ``GitReadOpts`` that it alone gives.
+
+    Every option is read, also after one on which git would stop or exit. What git makes of them is left to git.
+
+    Examples:
+
+      * Each option is one entry, in the order given:
+
+        >>> read_git_main_opts(["-p", "-P", "--bare"])
+        [{'paginate': True}, {'no_pager': True}, {'bare': True}]
+
+      * ``-c`` and ``--config-env`` stay apart:
+
+        >>> read_git_main_opts(["-c", "a.b=1", "--config-env", "a.b=ENV"])
+        [{'c': {'a.b': '1'}}, {'config_env': {'a.b': 'ENV'}}]
+
+    :param main_opts: git's main options, as on the command line.
+    :return: one ``GitReadOpts`` for each option, in order.
+    :raises GitUnreadablePropsException: when an argument isn't a main option, git doesn't know it, or its value is
+        missing or refused.
+    """
+    entries: list[GitReadOpts] = []
+    index = 0
+    while index < len(main_opts):
+        name, value, index = git_main_opt_split(main_opts, index)
+        entries.append(git_main_opt_read(name, value))
+    return entries
 
 
 def git_read_opts_combine(entries: Iterable[GitReadOpts]) -> GitReadOpts:
