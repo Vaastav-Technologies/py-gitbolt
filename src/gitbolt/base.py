@@ -400,7 +400,7 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
             :param worktree: Path to the worktree that is to be locked.
             :param reason: `a reason for why a worktree is locked
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt-lock>`_.
-            :return: git worktree lock output.
+            :return: stdout of ``git worktree lock``.
             """
             ...
 
@@ -432,7 +432,7 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
             <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt-unlock>`_.
 
             :param worktree: Path to the worktree that is to be unlocked.
-            :return: git worktree unlock output.
+            :return: stdout of ``git worktree unlock``.
             """
             ...
 
@@ -468,7 +468,7 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
             :param force: `force move a worktree even when it is locked <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---force>`_.
             :param reforce: multiple force arguments for moving a locked worktree.
             :param relative_paths: `use relative paths for worktree <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---no-relative-paths>`_.
-            :return: output of ``git worktree move``.
+            :return: stdout of ``git worktree move``.
             """
             ...
 
@@ -499,13 +499,20 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
             """
             Prune worktrees satisfying pruning conditions.
 
+            Git writes the dry-run and verbose reports to stderr. To see what
+            would be pruned without removing anything, read stderr directly::
+
+                git.subcmd_unchecked().run(["worktree", "prune", "--dry-run"], text=True).stderr
+
             :param dry_run: `Just dry run the operation and do not actually prune anything.
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---dry-run>`_.
+                See the example above to read the report.
             :param verbose: `be verbose while pruning
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---verbose>`_.
+                To see what Git removes, replace ``--dry-run`` with ``--verbose`` in the example.
             :param expire: `prune worktrees older than this expiration time
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---expiretime>`_.
-            :returns: prune output in string format.
+            :returns: stdout of ``git worktree prune``, an empty string.
             """
             ...
 
@@ -538,7 +545,7 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
             :param force: `force remove this worktree
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---force>`_.
             :param reforce: unclean but locked worktree needs multiple force arguments for worktree removal.
-            :returns: remove output in string format.
+            :returns: stdout of ``git worktree remove``.
             """
             ...
 
@@ -570,7 +577,8 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
             :param worktrees: paths of the worktree to repair.
             :param relative_paths: `use relative paths for worktree
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---relative-paths>`_.
-            :returns: remove output in string format.
+            :returns: stdout of ``git worktree repair``, an empty string.
+                Git writes repair messages to stderr.
             """
             ...
 
@@ -633,7 +641,8 @@ class Worktree(GitSubCommand, RootDirOp, Protocol):
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---guess-remote>`_.
             :param relative_paths: `link worktrees using relative paths instead of absolute path (the default)
                 <https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt---relative-paths>`_.
-            :returns: add output in string format.
+            :returns: stdout of ``git worktree add``. Git writes the
+                ``Preparing worktree ...`` message to stderr, so it is omitted.
             """
             ...
 
