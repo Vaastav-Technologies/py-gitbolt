@@ -102,6 +102,15 @@ def test_session_is_in_step_after_reading_a_tree(git: SimpleGitCommand, ses: Git
     assert cat_file_blob_content(ses.commands.cat_file, blob, b"blob") == b"other content"
 
 
+def test_line_feed_cannot_queue_another_request(git: SimpleGitCommand, ses: GitSession) -> None:
+    first = write(git, b"first")
+    second = write(git, b"second")
+    with pytest.raises(ValueError, match="line feed"):
+        cat_file_blob_content(ses.commands.cat_file, first + b"\n" + second)
+
+    assert cat_file_blob_content(ses.commands.cat_file, first) == b"first"
+
+
 def test_blob_and_commit_are_read(git: SimpleGitCommand, ses: GitSession, tree: bytes) -> None:
     blob = write(git, b"content")
     who = b"A U Thor <author@example.com> 1700000000 +0530"
