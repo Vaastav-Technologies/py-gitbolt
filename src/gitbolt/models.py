@@ -8,6 +8,8 @@ models and datatypes related to git and git subcommands.
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from functools import cached_property
 from pathlib import Path
@@ -377,7 +379,8 @@ class GitMainOptEnvVars(TypedDict, total=False):
 
     Env vars mirroring: https://git-scm.com/docs/git#_other
 
-    Each one has the effect of the main option named in its docstring, which ``GitOpts`` holds. ``GIT_DIR`` and
+    Each one has the effect of the main option named in its docstring, which ``GitOpts`` or ``GitReadOpts`` holds.
+    The main option wins when both are given, as git sets the env var from it. ``GIT_DIR`` and
     ``GIT_WORK_TREE`` mirror main options too, but stay in ``GitRepoEnvVars``, as git documents them with the
     repository.
     """
@@ -387,6 +390,20 @@ class GitMainOptEnvVars(TypedDict, total=False):
     Ignore replacement refs when looking up objects, as ``--no-replace-objects`` (``GitOpts.no_replace_objects``) does.
 
     `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNOREPLACEOBJECTScode>`_.
+    """
+
+    GIT_NAMESPACE: str | Unset
+    """
+    Work in the namespace ``refs/namespaces/<value>/``, as ``--namespace`` (``GitOpts.namespace``) does.
+
+    `Documented <https://git-scm.com/docs/git#Documentation/git.txt-codeGITNAMESPACEcode>`_.
+    """
+
+    GIT_SHALLOW_FILE: Path | Unset
+    """
+    Read the repository's shallow commits from this file, as ``--shallow-file`` (``GitReadOpts.shallow_file``) does.
+
+    It is undocumented, and git passes it to its own programs (``setup.c`` in git 2.53.0).
     """
 
 
@@ -841,6 +858,121 @@ class GitLsTreeOpts(TypedDict, total=False):
     """
 
 
+# region names of the keys
+@dataclass(frozen=True)
+class GitReadOptNames:
+    """
+    The name of each ``GitReadOpts`` key, as an attribute of the same name.
+
+    Code that looks up a key by a name it holds, rather than as a literal of a ``TypedDict``, takes the name from
+    here, so that mypy catches a misspelt one. Its fields are exactly the keys of ``GitReadOpts``.
+
+    Examples:
+
+      * A key's name is the attribute of that name:
+
+        >>> GIT_READ_OPT_NAMES.glob_pathspecs
+        'glob_pathspecs'
+    """
+
+    C: str = "C"
+    c: str = "c"
+    config_env: str = "config_env"
+    exec_path: str = "exec_path"
+    paginate: str = "paginate"
+    no_pager: str = "no_pager"
+    git_dir: str = "git_dir"
+    work_tree: str = "work_tree"
+    namespace: str = "namespace"
+    bare: str = "bare"
+    no_replace_objects: str = "no_replace_objects"
+    no_lazy_fetch: str = "no_lazy_fetch"
+    no_optional_locks: str = "no_optional_locks"
+    no_advice: str = "no_advice"
+    literal_pathspecs: str = "literal_pathspecs"
+    glob_pathspecs: str = "glob_pathspecs"
+    noglob_pathspecs: str = "noglob_pathspecs"
+    icase_pathspecs: str = "icase_pathspecs"
+    list_cmds: str = "list_cmds"
+    attr_source: str = "attr_source"
+    shallow_file: str = "shallow_file"
+    no_literal_pathspecs: str = "no_literal_pathspecs"
+    get_exec_path: str = "get_exec_path"
+    html_path: str = "html_path"
+    man_path: str = "man_path"
+    info_path: str = "info_path"
+    help: str = "help"
+    version: str = "version"
+
+
+GIT_READ_OPT_NAMES: Final[GitReadOptNames] = GitReadOptNames()
+"""
+The names of the ``GitReadOpts`` keys. See ``GitReadOptNames``.
+"""
+
+
+@dataclass(frozen=True)
+class GitEnvVarNames:
+    """
+    The name of each ``GitEnvVars`` key, as an attribute of the same name.
+
+    Code that looks up an env var by a name it holds, rather than as a literal of a ``TypedDict``, takes the name from
+    here, so that mypy catches a misspelt one. Its fields are exactly the keys of ``GitEnvVars``.
+
+    Examples:
+
+      * An env var's name is the attribute of that name:
+
+        >>> GIT_ENV_VAR_NAMES.GIT_DIR
+        'GIT_DIR'
+    """
+
+    GIT_AUTHOR_NAME: str = "GIT_AUTHOR_NAME"
+    GIT_AUTHOR_EMAIL: str = "GIT_AUTHOR_EMAIL"
+    GIT_AUTHOR_DATE: str = "GIT_AUTHOR_DATE"
+    GIT_COMMITTER_NAME: str = "GIT_COMMITTER_NAME"
+    GIT_COMMITTER_EMAIL: str = "GIT_COMMITTER_EMAIL"
+    GIT_COMMITTER_DATE: str = "GIT_COMMITTER_DATE"
+    GIT_EDITOR: str = "GIT_EDITOR"
+    GIT_PAGER: str = "GIT_PAGER"
+    GIT_SSH: str = "GIT_SSH"
+    GIT_SSH_COMMAND: str = "GIT_SSH_COMMAND"
+    GIT_TRACE: str = "GIT_TRACE"
+    GIT_TRACE_SETUP: str = "GIT_TRACE_SETUP"
+    GIT_TRACE_PACKET: str = "GIT_TRACE_PACKET"
+    GIT_TRACE_PERFORMANCE: str = "GIT_TRACE_PERFORMANCE"
+    GIT_TRACE_PACK_ACCESS: str = "GIT_TRACE_PACK_ACCESS"
+    GIT_TRACE_SHALLOW: str = "GIT_TRACE_SHALLOW"
+    GIT_TRACE_CURL: str = "GIT_TRACE_CURL"
+    GIT_REDACT_COOKIES: str = "GIT_REDACT_COOKIES"
+    GIT_CONFIG_NOSYSTEM: str = "GIT_CONFIG_NOSYSTEM"
+    GIT_CONFIG_GLOBAL: str = "GIT_CONFIG_GLOBAL"
+    GIT_ADVICE: str = "GIT_ADVICE"
+    GIT_DIR: str = "GIT_DIR"
+    GIT_WORK_TREE: str = "GIT_WORK_TREE"
+    GIT_INDEX_FILE: str = "GIT_INDEX_FILE"
+    GIT_OBJECT_DIRECTORY: str = "GIT_OBJECT_DIRECTORY"
+    GIT_ALTERNATE_OBJECT_DIRECTORIES: str = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+    GIT_TERMINAL_PROMPT: str = "GIT_TERMINAL_PROMPT"
+    GIT_HTTP_USER_AGENT: str = "GIT_HTTP_USER_AGENT"
+    HTTP_PROXY: str = "HTTP_PROXY"
+    HTTPS_PROXY: str = "HTTPS_PROXY"
+    ALL_PROXY: str = "ALL_PROXY"
+    NO_PROXY: str = "NO_PROXY"
+    GIT_NO_REPLACE_OBJECTS: str = "GIT_NO_REPLACE_OBJECTS"
+    GIT_NAMESPACE: str = "GIT_NAMESPACE"
+    GIT_SHALLOW_FILE: str = "GIT_SHALLOW_FILE"
+    HOME: str = "HOME"
+    GNUPGHOME: str = "GNUPGHOME"
+
+
+GIT_ENV_VAR_NAMES: Final[GitEnvVarNames] = GitEnvVarNames()
+"""
+The names of the ``GitEnvVars`` keys. See ``GitEnvVarNames``.
+"""
+# endregion
+
+
 # region GitProps
 GIT_PROPS_WRONG_TYPE_MSG: Final[str] = "GitProps {param} must be a {expected}, not {actual}."
 """
@@ -858,6 +990,12 @@ class GitProps:
     A ``GitProps`` is a snapshot: it copies what it is given, and gives out copies. Every read gives an equal value.
     Derived values are computed on their first read and cached. Concurrent first reads may compute a value twice, with
     equal results, so sharing a ``GitProps`` between threads is safe.
+
+    Derived settings, like ``git_dir`` or ``bare``, tell what git will do with these options and env vars, as git
+    2.53.0 reads them: main options in the order of ``opts_in_order()``, each one winning over its env var and over the
+    options before it. They are ``None`` when these props don't decide them: git then takes them from the environment
+    it inherits, which props never read, from its config files, or from its defaults. A relative path among them is
+    relative to ``effective_dir``, as git reads it from there, and is joined to it, unresolved.
 
     Examples:
 
@@ -1031,6 +1169,194 @@ class GitProps:
         if cap_c is None or isinstance(cap_c, Unset):
             return self._start_dir
         return self._start_dir.joinpath(*cap_c)
+
+    # region derived repository settings
+    @cached_property
+    def git_dir(self) -> Path | None:
+        """
+        Get the repository directory git will use, as ``--git-dir``, ``GIT_DIR`` and ``--bare`` set it.
+
+        A ``--git-dir`` wins over ``GIT_DIR`` and over the ones before it. A ``--bare`` sets the directory git is in at
+        that point, after the ``-C`` options before it, but only if no directory is set yet, as git does
+        (``setenv(GIT_DIR, cwd, 0)`` in ``git.c``). ``None`` leaves it to git to find the repository.
+
+        Examples:
+
+          * Nothing set leaves it to git:
+
+            >>> GitProps({}, {}, Path("repo"), []).git_dir is None
+            True
+
+          * ``GIT_DIR`` and ``--git-dir`` are relative to ``effective_dir``, and the option wins:
+
+            >>> GitProps({}, {"GIT_DIR": Path("a.git")}, Path("repo"), []).git_dir == Path("repo", "a.git")
+            True
+
+            >>> _props = GitProps(
+            ...     {"git_dir": Path("b.git")}, {"GIT_DIR": Path("a.git")}, Path("repo"), [{"git_dir": Path("b.git")}]
+            ... )
+            >>> _props.git_dir == Path("repo", "b.git")
+            True
+
+          * ``--bare`` sets the directory git is in at that point, unless one is set already:
+
+            >>> _in_order: list[GitReadOpts] = [{"C": [Path("a")]}, {"bare": True}, {"C": [Path("b")]}]
+            >>> GitProps({"C": [Path("a"), Path("b")], "bare": True}, {}, Path("repo"), _in_order).git_dir == Path(
+            ...     "repo", "a"
+            ... )
+            True
+
+            >>> _props = GitProps({"bare": True}, {"GIT_DIR": Path("a.git")}, Path("repo"), [{"bare": True}])
+            >>> _props.git_dir == Path("repo", "a.git")
+            True
+
+        :return: the repository directory, or ``None`` when these props don't set it.
+        """
+        env = self._env(GIT_ENV_VAR_NAMES.GIT_DIR)
+        git_dir = None if env is None else self.effective_dir / env
+        cwd = self._start_dir
+        for entry in self._entries():
+            if GIT_READ_OPT_NAMES.C in entry:
+                cwd = cwd.joinpath(*entry[GIT_READ_OPT_NAMES.C])
+            elif GIT_READ_OPT_NAMES.git_dir in entry:
+                git_dir = self.effective_dir / entry[GIT_READ_OPT_NAMES.git_dir]
+            elif entry.get(GIT_READ_OPT_NAMES.bare) is True and git_dir is None:
+                git_dir = cwd
+        return git_dir
+
+    @cached_property
+    def work_tree(self) -> Path | None:
+        """
+        Get the working tree git will use, as ``--work-tree`` and ``GIT_WORK_TREE`` set it.
+
+        A ``--work-tree`` wins over ``GIT_WORK_TREE`` and over the ones before it. ``None`` leaves it to git: the
+        ``core.worktree`` config, or the directory around the repository.
+
+        Examples:
+
+          * Nothing set leaves it to git:
+
+            >>> GitProps({}, {}, Path("repo"), []).work_tree is None
+            True
+
+          * ``GIT_WORK_TREE`` and ``--work-tree`` are relative to ``effective_dir``, and the option wins:
+
+            >>> GitProps({}, {"GIT_WORK_TREE": Path("a")}, Path("repo"), []).work_tree == Path("repo", "a")
+            True
+
+            >>> _props = GitProps(
+            ...     {"work_tree": Path("b")}, {"GIT_WORK_TREE": Path("a")}, Path("repo"), [{"work_tree": Path("b")}]
+            ... )
+            >>> _props.work_tree == Path("repo", "b")
+            True
+
+        :return: the working tree, or ``None`` when these props don't set it.
+        """
+        work_tree = self._last(GIT_ENV_VAR_NAMES.GIT_WORK_TREE, GIT_READ_OPT_NAMES.work_tree)
+        return None if work_tree is None else self.effective_dir / work_tree
+
+    @cached_property
+    def bare(self) -> Literal[True] | None:
+        """
+        Tell whether git will treat the repository as bare: ``True`` when a ``--bare`` is given.
+
+        Nothing these props hold makes git treat a repository as not bare, so ``None`` leaves it to git: the
+        ``core.bare`` config, or whether the repository has a working tree.
+
+        Examples:
+
+          * ``--bare`` makes it bare, and nothing else decides it:
+
+            >>> GitProps({"bare": True}, {}, Path("repo"), [{"bare": True}]).bare
+            True
+
+            >>> GitProps({}, {"GIT_WORK_TREE": Path("a")}, Path("repo"), []).bare is None
+            True
+
+        :return: ``True``, or ``None`` when these props don't decide it.
+        """
+        return True if any(entry.get(GIT_READ_OPT_NAMES.bare) is True for entry in self._entries()) else None
+
+    @cached_property
+    def namespace(self) -> str | None:
+        """
+        Get the namespace git will work in, as ``--namespace`` and ``GIT_NAMESPACE`` set it.
+
+        A ``--namespace`` wins over ``GIT_NAMESPACE`` and over the ones before it. It is returned as given: git turns
+        ``a/b`` into ``refs/namespaces/a/refs/namespaces/b/``. ``None`` leaves it to the environment git inherits,
+        without which git uses no namespace.
+
+        Examples:
+
+          * Nothing set, an env var, and an option that wins over it:
+
+            >>> GitProps({}, {}, Path("repo"), []).namespace is None
+            True
+
+            >>> GitProps({}, {"GIT_NAMESPACE": "a"}, Path("repo"), []).namespace
+            'a'
+
+            >>> GitProps({"namespace": "b"}, {"GIT_NAMESPACE": "a"}, Path("repo"), [{"namespace": "b"}]).namespace
+            'b'
+
+        :return: the namespace, or ``None`` when these props don't set it.
+        """
+        return self._last(GIT_ENV_VAR_NAMES.GIT_NAMESPACE, GIT_READ_OPT_NAMES.namespace)
+
+    @cached_property
+    def shallow_file(self) -> Path | None:
+        """
+        Get the file git will read the repository's shallow commits from, as ``--shallow-file`` and
+        ``GIT_SHALLOW_FILE`` set it.
+
+        A ``--shallow-file`` wins over ``GIT_SHALLOW_FILE``, as git reads the env var only when no option set the file,
+        and over the ones before it. ``None`` leaves it to git: the repository's own ``shallow`` file.
+
+        Examples:
+
+          * An env var, and an option that wins over it, both relative to ``effective_dir``:
+
+            >>> GitProps({}, {"GIT_SHALLOW_FILE": Path("s")}, Path("repo"), []).shallow_file == Path("repo", "s")
+            True
+
+            >>> _opts: GitReadOpts = {"shallow_file": Path("t")}
+            >>> GitProps(_opts, {"GIT_SHALLOW_FILE": Path("s")}, Path("repo"), [_opts]).shallow_file == Path("repo", "t")
+            True
+
+          * Nothing set leaves it to git:
+
+            >>> GitProps({}, {}, Path("repo"), []).shallow_file is None
+            True
+
+        :return: the shallow file, or ``None`` when these props don't set it.
+        """
+        shallow_file = self._last(GIT_ENV_VAR_NAMES.GIT_SHALLOW_FILE, GIT_READ_OPT_NAMES.shallow_file)
+        return None if shallow_file is None else self.effective_dir / shallow_file
+
+    # endregion
+
+    def _entries(self) -> list[Mapping[str, Any]]:
+        """
+        Get the options one by one, in order, by their field names.
+        """
+        return cast(list[Mapping[str, Any]], self._set_opts_in_order)
+
+    def _env(self, name: str) -> Any:
+        """
+        Get the value of the env var ``name`` that these props hold, or ``None``.
+        """
+        return cast(Mapping[str, Any], self._set_envs).get(name)
+
+    def _last(self, env: str, field: str) -> Any:
+        """
+        Get the value that git ends up with for a setting that the env var ``env`` and the main option ``field`` both
+        set: the last option, or else the env var, or else ``None``.
+        """
+        value = self._env(env)
+        for entry in self._entries():
+            if field in entry:
+                value = entry[field]
+        return value
 
     @cached_property
     def _set_opts(self) -> GitReadOpts:

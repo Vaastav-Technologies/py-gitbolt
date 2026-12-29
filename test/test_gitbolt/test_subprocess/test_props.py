@@ -313,6 +313,68 @@ class TestEffectiveDir:
         assert git.props.effective_dir == repo_local / prefix
 
 
+class TestDerivedRepositorySettingsAreWhatGitUses:
+    """
+    The derived repository settings agree with what git itself reports, with real repositories.
+    """
+
+    @staticmethod
+    def _rev_parse(git: SimpleGitCommand, arg: str) -> str:
+        return git.subcmd_unchecked().run(["rev-parse", arg], text=True).stdout.strip()
+
+    def test_git_finds_the_repository_when_nothing_sets_it(self, repo_local: Path):
+        git = SimpleGitCommand(repo_local)
+        assert git.props.git_dir is None
+        assert git.props.work_tree is None
+        assert git.props.bare is None
+        assert self._rev_parse(git, "--is-bare-repository") == "false"
+
+    def test_a_relative_git_dir_option_is_from_where_git_ends_up(
+        self, repo_local: Path
+    ):
+        (repo_local / "sub").mkdir()
+        git = SimpleGitCommand(repo_local).git_opts_override(
+            C=[Path("sub")], git_dir=Path("..", ".git")
+        )
+        assert git.props.git_dir is not None
+        assert Path(self._rev_parse(git, "--absolute-git-dir")).resolve() == (
+            git.props.git_dir.resolve()
+        )
+
+    def test_a_relative_git_dir_env_var_is_from_where_git_ends_up(
+        self, repo_local: Path
+    ):
+        git = SimpleGitCommand(repo_local.parent).git_opts_override(
+            C=[Path(repo_local.name)]
+        )
+        git = git.git_envs_override(GIT_DIR=Path(".git"))
+        assert git.props.git_dir is not None
+        assert Path(self._rev_parse(git, "--absolute-git-dir")).resolve() == (
+            git.props.git_dir.resolve()
+        )
+
+    def test_bare_uses_the_dir_git_is_in(self, repo_remote: Path):
+        git = SimpleGitCommand(repo_remote.parent).git_opts_override(
+            C=[Path(repo_remote.name)], bare=True
+        )
+        assert git.props.bare is True
+        assert git.props.git_dir is not None
+        assert self._rev_parse(git, "--is-bare-repository") == "true"
+        assert Path(self._rev_parse(git, "--absolute-git-dir")).resolve() == (
+            git.props.git_dir.resolve()
+        )
+
+    def test_the_work_tree_is_the_top_level(self, repo_local: Path):
+        (repo_local / "sub").mkdir()
+        git = SimpleGitCommand(repo_local).git_opts_override(
+            C=[Path("sub")], git_dir=Path("..", ".git"), work_tree=Path("..")
+        )
+        assert git.props.work_tree is not None
+        assert Path(self._rev_parse(git, "--show-toplevel")).resolve() == (
+            git.props.work_tree.resolve()
+        )
+
+
 class TestPropsAreCached:
     def test_each_read_gives_the_same_props(self):
         git = SimpleGitCommand().git_opts_override(no_pager=True)

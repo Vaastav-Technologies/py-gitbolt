@@ -6,14 +6,58 @@ Tests for the models of ``gitbolt.models``.
 """
 
 import threading
+from dataclasses import fields
 from pathlib import Path
-from typing import Any
+from typing import Any, get_type_hints
 
 import pytest
 from vt.utils.commons.commons.core_py import UNSET
 
 from gitbolt import GitProps
-from gitbolt.models import GitEnvVars, GitOpts, GitReadOpts
+from gitbolt.models import (
+    GIT_ENV_VAR_NAMES,
+    GIT_READ_OPT_NAMES,
+    GitEnvVars,
+    GitOpts,
+    GitReadOpts,
+)
+from gitbolt.subprocess.utils.main_cmd import (
+    parse_git_main_read_opts,
+    read_git_main_read_opts,
+)
+
+_REPO = Path("repo")
+
+
+def _props_of(args: list[str], envs: GitEnvVars | None = None) -> GitProps:
+    """
+    Make the props of a git given the main options ``args`` and the env vars ``envs``, starting in ``repo``.
+    """
+    return GitProps(
+        parse_git_main_read_opts(args),
+        {} if envs is None else envs,
+        _REPO,
+        read_git_main_read_opts(args),
+    )
+
+
+class TestTheNamesOfTheKeysAreExactlyTheKeys:
+    @pytest.mark.parametrize(
+        "names, typed_dict",
+        [(GIT_READ_OPT_NAMES, GitReadOpts), (GIT_ENV_VAR_NAMES, GitEnvVars)],
+    )
+    def test_the_fields_are_the_keys_of_the_typed_dict(self, names, typed_dict):
+        assert [field.name for field in fields(names)] == list(
+            get_type_hints(typed_dict)
+        )
+
+    @pytest.mark.parametrize("names", [GIT_READ_OPT_NAMES, GIT_ENV_VAR_NAMES])
+    def test_each_name_is_the_name_of_its_field(self, names):
+        assert all(getattr(names, field.name) == field.name for field in fields(names))
+
+    def test_a_name_is_its_literal_key(self):
+        assert GIT_READ_OPT_NAMES.glob_pathspecs == "glob_pathspecs"
+        assert GIT_ENV_VAR_NAMES.GIT_DIR == "GIT_DIR"
 
 
 class TestGitPropsCopies:
@@ -227,3 +271,106 @@ class TestGitPropsRefusesWrongTypes:
     def test_accepts_the_right_types(self):
         props = GitProps({}, {}, Path("repo"), [])
         assert (props.opts, props.envs, props.effective_dir) == ({}, {}, Path("repo"))
+
+
+class TestGitPropsGitDir:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_DIR": Path("a.git")}, _REPO / "a.git"),
+            (["--git-dir", "b.git"], {"GIT_DIR": Path("a.git")}, _REPO / "b.git"),
+            (["--git-dir=b.git", "--git-dir", "c.git"], {}, _REPO / "c.git"),
+            (
+                ["-C", "x", "--git-dir", "b.git", "-C", "y"],
+                {},
+                _REPO / "x" / "y" / "b.git",
+            ),
+        ],
+    )
+    def test_the_last_option_wins_over_the_env_var_from_effective_dir(
+        self, args: list[str], envs: GitEnvVars, expected: Path | None
+    ):
+        assert _props_of(args, envs).git_dir == expected
+
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            (["-C", "x", "--bare", "-C", "y"], {}, _REPO / "x"),
+            (["--bare"], {"GIT_DIR": Path("a.git")}, _REPO / "a.git"),
+            (["--git-dir", "b.git", "--bare"], {}, _REPO / "b.git"),
+            (["--bare", "--git-dir", "b.git"], {}, _REPO / "b.git"),
+        ],
+    )
+    def test_bare_sets_the_dir_git_is_in_only_if_none_is_set(
+        self, args: list[str], envs: GitEnvVars, expected: Path
+    ):
+        assert _props_of(args, envs).git_dir == expected
+
+    def test_an_absolute_one_stays(self, tmp_path: Path):
+        assert _props_of(["-C", "x", "--git-dir", str(tmp_path)]).git_dir == tmp_path
+
+
+class TestGitPropsWorkTree:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_WORK_TREE": Path("a")}, _REPO / "a"),
+            (["--work-tree", "b"], {"GIT_WORK_TREE": Path("a")}, _REPO / "b"),
+            (["--work-tree=b", "--work-tree", "c"], {}, _REPO / "c"),
+            (["-C", "x", "--work-tree", "b"], {}, _REPO / "x" / "b"),
+        ],
+    )
+    def test_the_last_option_wins_over_the_env_var_from_effective_dir(
+        self, args: list[str], envs: GitEnvVars, expected: Path | None
+    ):
+        assert _props_of(args, envs).work_tree == expected
+
+
+class TestGitPropsBare:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            (["--bare"], {}, True),
+            (["--bare", "--git-dir", "b.git"], {}, True),
+            ([], {}, None),
+            (["--git-dir", "b.git"], {"GIT_WORK_TREE": Path("a")}, None),
+        ],
+    )
+    def test_only_bare_decides_it(
+        self, args: list[str], envs: GitEnvVars, expected: bool | None
+    ):
+        assert _props_of(args, envs).bare is expected
+
+
+class TestGitPropsNamespace:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_NAMESPACE": "a"}, "a"),
+            (["--namespace", "b"], {"GIT_NAMESPACE": "a"}, "b"),
+            (["--namespace=b", "--namespace", "a/c"], {}, "a/c"),
+        ],
+    )
+    def test_the_last_option_wins_over_the_env_var_as_given(
+        self, args: list[str], envs: GitEnvVars, expected: str | None
+    ):
+        assert _props_of(args, envs).namespace == expected
+
+
+class TestGitPropsShallowFile:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_SHALLOW_FILE": Path("s")}, _REPO / "s"),
+            (["--shallow-file", "t"], {"GIT_SHALLOW_FILE": Path("s")}, _REPO / "t"),
+            (["--shallow-file", "t", "-C", "x"], {}, _REPO / "x" / "t"),
+        ],
+    )
+    def test_the_option_wins_over_the_env_var_from_effective_dir(
+        self, args: list[str], envs: GitEnvVars, expected: Path | None
+    ):
+        assert _props_of(args, envs).shallow_file == expected
