@@ -51,6 +51,39 @@ class TestCommandKeepsOriginalInputs:
         assert git.build_git_envs() == {"GIT_EDITOR": "vim"}
 
 
+class TestSettingsAreReadOnly:
+    @pytest.mark.parametrize("git_class", [SimpleGitCommand, CLISimpleGitCommand])
+    def test_git_root_dir_is_the_root_dir(self, git_class, tmp_path):
+        git = git_class(tmp_path)
+        assert git.git_root_dir == git.root_dir == tmp_path
+
+    @pytest.mark.parametrize("git_class", [SimpleGitCommand, CLISimpleGitCommand])
+    def test_git_root_dir_cant_be_assigned(self, git_class, tmp_path):
+        git = git_class()
+        with pytest.raises(
+            AttributeError, match=f"^property 'git_root_dir' of '{git_class.__name__}' object has no setter$"
+        ):
+            git.git_root_dir = tmp_path
+
+    def test_git_root_dir_is_kept_by_overrides(self, tmp_path):
+        git = SimpleGitCommand(tmp_path).git_opts_override(no_pager=True).git_envs_override(GIT_TRACE=False)
+        assert git.git_root_dir == tmp_path
+
+    @pytest.mark.parametrize("prefer_cli", [True, False])
+    def test_prefer_cli_is_given_back(self, prefer_cli):
+        assert CLISimpleGitCommand(prefer_cli=prefer_cli).prefer_cli is prefer_cli
+
+    def test_prefer_cli_cant_be_assigned(self):
+        git = CLISimpleGitCommand()
+        with pytest.raises(AttributeError, match="^property 'prefer_cli' of 'CLISimpleGitCommand' object has no setter$"):
+            git.prefer_cli = True
+
+    @pytest.mark.parametrize("prefer_cli", [True, False])
+    def test_prefer_cli_is_kept_by_overrides(self, prefer_cli):
+        git = CLISimpleGitCommand(opts=["--no-pager"], prefer_cli=prefer_cli)
+        assert git.git_opts_override(no_advice=True).git_envs_override(GIT_TRACE=False).prefer_cli is prefer_cli
+
+
 def test_exec_path():
     git = SimpleGitCommand()
     assert isinstance(git.exec_path(), Path)

@@ -29,6 +29,13 @@ from gitbolt.behavior import LENIENT as LENIENT
 from gitbolt.behavior import LENIENT_ENV_VAR as LENIENT_ENV_VAR
 # endregion
 
+# region gitbolt.models re-exports
+from gitbolt.models import GitProps as GitProps
+from gitbolt.models import GitOpts as GitOpts
+from gitbolt.models import GitReadOpts as GitReadOpts
+from gitbolt.models import GitEnvVars as GitEnvVars
+# endregion
+
 from gitbolt.constants import GIT_DIR as GIT_DIR
 from gitbolt.subprocess.constants import GIT_CMD
 from gitbolt.subprocess.impl.simple import SimpleGitCommand as _SimpleGitCommand

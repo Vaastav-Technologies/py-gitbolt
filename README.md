@@ -426,6 +426,80 @@ you put in `envs`. So start from `os.environ` and add or replace the ones you re
 example, git doesn't read the user's global config. Leave `envs` out (or pass `None`) for git to get your program's
 whole environment. `envs={}` runs git with an empty environment.
 
+### 🔎 Read what git will run with
+
+Introduced in `0.0.1` is `git.props`: what a `Git` will run with, read back from what git is given, without running git.
+Use it to check a `Git` before running a command, for example that the directory `git init` will run in isn't a
+repository already.
+
+<details>
+<summary>Read the options, env vars and directory of a <code>Git</code>, as given to git.</summary>
+
+```python
+from pathlib import Path
+
+import gitbolt
+
+git = gitbolt.get_git_command(Path("projects"), opts=["-C", "app", "--no-pager"], envs={"GIT_AUTHOR_NAME": "ss"})
+git = git.git_opts_override(c={"core.quotepath": "false"})
+
+git.props.opts             # {'C': [Path('app')], 'no_pager': True, 'c': {'core.quotepath': 'false'}}
+git.props.opts_in_order()  # [{'C': [Path('app')]}, {'no_pager': True}, {'c': {'core.quotepath': 'false'}}]
+git.props.envs             # {'GIT_AUTHOR_NAME': 'ss'}
+git.props.effective_dir    # Path('projects/app'): where every command of this git runs
+```
+
+- `opts` are the main options git is given, as given: the options given as text and the overrides. An option given
+  again holds its later value, every `-C` is kept, and `-c` and `--config-env` each hold their keys. Nothing is
+  interpreted, so `-p` and `-P` given both are both there. `opts_in_order()` gives the options one by one, in the order
+  git gets them, to tell which came last. An override can't remove an option given as text.
+- `envs` are the git env vars the `Git` sets (those named in `GitEnvVars`), each with its declared type. Env vars git
+  inherits from your program are left out.
+- `effective_dir` is the `Git`'s directory, moved by each `-C` in turn. It isn't checked to exist or to be a
+  repository.
+- Each read gives a copy, so changing it changes nothing. A main option git doesn't know, like `--frobnicate`, makes
+  `props` raise `GitUnreadablePropsException`. Running commands never raises it.
+
+</details>
+
+<details>
+<summary>Read the settings git ends up with, worked out from those options and env vars.</summary>
+
+```python
+from pathlib import Path
+
+import gitbolt
+
+git = gitbolt.get_git_command(
+    Path("projects"), opts=["-C", "app", "--bare", "-p"], envs={"GIT_PAGER": "less -R", "GIT_LITERAL_PATHSPECS": "1"}
+)
+git = git.git_opts_override(no_pager=True, namespace="team")
+
+git.props.git_dir            # Path('projects/app'): --bare takes the directory git is in at that point
+git.props.bare               # True
+git.props.namespace          # 'team'
+git.props.paginate           # False: the -P of the override comes after the -p
+git.props.pager              # 'less -R'
+git.props.literal_pathspecs  # True
+git.props.glob_pathspecs     # None: nothing here decides it
+git.props.work_tree          # None
+```
+
+Each setting follows git's own rules: main options in the order git gets them, each winning over its env var and
+over the options before it. A relative path is relative to `effective_dir`.
+
+| Settings | From |
+|---|---|
+| `git_dir`, `work_tree`, `bare`, `namespace`, `shallow_file` | `--git-dir`, `--work-tree`, `--bare`, `--namespace`, `--shallow-file` and their env vars |
+| `paginate`, `pager` | `-p`, `-P`, `GIT_PAGER` and `core.pager` given by `-c` or `--config-env` |
+| `literal_pathspecs`, `glob_pathspecs`, `noglob_pathspecs`, `icase_pathspecs` | the pathspec options and their env vars |
+| `replace_objects`, `lazy_fetch`, `optional_locks`, `advice`, `exec_path`, `attr_source` | the other main options and their env vars |
+
+A setting is `None` when the `Git` doesn't decide it. git then takes it from the environment it inherits, its config
+files or its defaults, which `props` never reads.
+
+</details>
+
 ---
 
 ## 🛟 Lenient Mode for Old Repositories
