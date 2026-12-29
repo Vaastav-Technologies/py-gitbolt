@@ -1625,8 +1625,8 @@ class GitProps:
 
         :return: ``False``, or ``None`` when these props don't decide it.
         """
-        off = self._env("GIT_NO_REPLACE_OBJECTS") is not None or any(
-            entry.get("no_replace_objects") is True for entry in self._entries()
+        off = self._env(GIT_ENV_VAR_NAMES.GIT_NO_REPLACE_OBJECTS) is not None or any(
+            entry.get(GIT_READ_OPT_NAMES.no_replace_objects) is True for entry in self._entries()
         )
         return False if off else None
 
@@ -1658,7 +1658,7 @@ class GitProps:
 
         :return: whether it is on, or ``None`` when these props don't decide it.
         """
-        no_lazy_fetch = self._flag("GIT_NO_LAZY_FETCH", {"no_lazy_fetch": True})
+        no_lazy_fetch = self._flag(GIT_ENV_VAR_NAMES.GIT_NO_LAZY_FETCH, {GIT_READ_OPT_NAMES.no_lazy_fetch: True})
         return None if no_lazy_fetch is None else not no_lazy_fetch
 
     @cached_property
@@ -1686,7 +1686,7 @@ class GitProps:
 
         :return: whether they are on, or ``None`` when these props don't decide it.
         """
-        return self._flag("GIT_OPTIONAL_LOCKS", {"no_optional_locks": False})
+        return self._flag(GIT_ENV_VAR_NAMES.GIT_OPTIONAL_LOCKS, {GIT_READ_OPT_NAMES.no_optional_locks: False})
 
     @cached_property
     def advice(self) -> bool | None:
@@ -1711,7 +1711,7 @@ class GitProps:
 
         :return: whether it is on, or ``None`` when these props don't decide it.
         """
-        return self._flag("GIT_ADVICE", {"no_advice": False})
+        return self._flag(GIT_ENV_VAR_NAMES.GIT_ADVICE, {GIT_READ_OPT_NAMES.no_advice: False})
 
     @cached_property
     def exec_path(self) -> Path | None:
@@ -1740,7 +1740,7 @@ class GitProps:
 
         :return: the directory, or ``None`` when these props don't set it.
         """
-        exec_path = self._last("GIT_EXEC_PATH", "exec_path")
+        exec_path = self._last(GIT_ENV_VAR_NAMES.GIT_EXEC_PATH, GIT_READ_OPT_NAMES.exec_path)
         return None if exec_path is None else self.effective_dir / exec_path
 
     @cached_property
@@ -1767,7 +1767,7 @@ class GitProps:
 
         :return: the tree-ish, or ``None`` when these props don't set it.
         """
-        return self._last("GIT_ATTR_SOURCE", "attr_source")
+        return self._last(GIT_ENV_VAR_NAMES.GIT_ATTR_SOURCE, GIT_READ_OPT_NAMES.attr_source)
 
     # endregion
 
