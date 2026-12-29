@@ -1364,9 +1364,9 @@ class GitProps:
         """
         paginate: bool | None = None
         for entry in self._entries():
-            if entry.get("paginate") is True:
+            if entry.get(GIT_READ_OPT_NAMES.paginate) is True:
                 paginate = True
-            elif entry.get("no_pager") is True:
+            elif entry.get(GIT_READ_OPT_NAMES.no_pager) is True:
                 paginate = False
         return paginate
 
@@ -1405,15 +1405,15 @@ class GitProps:
 
         :return: the pager command, or ``None`` when these props don't set it.
         """
-        git_pager = self._env("GIT_PAGER")
+        git_pager = self._env(GIT_ENV_VAR_NAMES.GIT_PAGER)
         if git_pager is not None:
             return cast(str, git_pager)
         pager: str | None = None
         for entry in self._entries():
-            for key, value in entry.get("c", {}).items():
+            for key, value in entry.get(GIT_READ_OPT_NAMES.c, {}).items():
                 if key.lower() == _CORE_PAGER:
                     pager = value if isinstance(value, str) else None
-            for key, env_name in entry.get("config_env", {}).items():
+            for key, env_name in entry.get(GIT_READ_OPT_NAMES.config_env, {}).items():
                 if key.lower() == _CORE_PAGER:
                     env_value = self._env(env_name)
                     pager = env_value if isinstance(env_value, str) else None
