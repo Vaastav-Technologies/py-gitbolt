@@ -426,6 +426,42 @@ you put in `envs`. So start from `os.environ` and add or replace the ones you re
 example, git doesn't read the user's global config. Leave `envs` out (or pass `None`) for git to get your program's
 whole environment. `envs={}` runs git with an empty environment.
 
+### 🔎 Read what git will run with
+
+Introduced in `0.0.1` is `git.props`: what a `Git` will run with, read back from what git is given, without running git.
+Use it to check a `Git` before running a command, for example that the directory `git init` will run in isn't a
+repository already.
+
+<details>
+<summary>Read the options, env vars and directory of a <code>Git</code>, as given to git.</summary>
+
+```python
+from pathlib import Path
+
+import gitbolt
+
+git = gitbolt.get_git_command(Path("projects"), opts=["-C", "app", "--no-pager"], envs={"GIT_AUTHOR_NAME": "ss"})
+git = git.git_opts_override(c={"core.quotepath": "false"})
+
+git.props.opts             # {'C': [Path('app')], 'no_pager': True, 'c': {'core.quotepath': 'false'}}
+git.props.opts_in_order()  # [{'C': [Path('app')]}, {'no_pager': True}, {'c': {'core.quotepath': 'false'}}]
+git.props.envs             # {'GIT_AUTHOR_NAME': 'ss'}
+git.props.effective_dir    # Path('projects/app'): where every command of this git runs
+```
+
+- `opts` are the main options git is given, as given: the options given as text and the overrides. An option given
+  again holds its later value, every `-C` is kept, and `-c` and `--config-env` each hold their keys. Nothing is
+  interpreted, so `-p` and `-P` given both are both there. `opts_in_order()` gives the options one by one, in the order
+  git gets them, to tell which came last. An override can't remove an option given as text.
+- `envs` are the git env vars the `Git` sets (those named in `GitEnvVars`), each with its declared type. Env vars git
+  inherits from your program are left out.
+- `effective_dir` is the `Git`'s directory, moved by each `-C` in turn. It isn't checked to exist or to be a
+  repository.
+- Each read gives a copy, so changing it changes nothing. A main option git doesn't know, like `--frobnicate`, makes
+  `props` raise `GitUnreadablePropsException`. Running commands never raises it.
+
+</details>
+
 ---
 
 ## 🛟 Lenient Mode for Old Repositories
