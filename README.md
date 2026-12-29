@@ -462,6 +462,44 @@ git.props.effective_dir    # Path('projects/app'): where every command of this g
 
 </details>
 
+<details>
+<summary>Read the settings git ends up with, worked out from those options and env vars.</summary>
+
+```python
+from pathlib import Path
+
+import gitbolt
+
+git = gitbolt.get_git_command(
+    Path("projects"), opts=["-C", "app", "--bare", "-p"], envs={"GIT_PAGER": "less -R", "GIT_LITERAL_PATHSPECS": "1"}
+)
+git = git.git_opts_override(no_pager=True, namespace="team")
+
+git.props.git_dir            # Path('projects/app'): --bare takes the directory git is in at that point
+git.props.bare               # True
+git.props.namespace          # 'team'
+git.props.paginate           # False: the -P of the override comes after the -p
+git.props.pager              # 'less -R'
+git.props.literal_pathspecs  # True
+git.props.glob_pathspecs     # None: nothing here decides it
+git.props.work_tree          # None
+```
+
+Each setting follows git's own rules: main options in the order git gets them, each winning over its env var and
+over the options before it. A relative path is relative to `effective_dir`.
+
+| Settings | From |
+|---|---|
+| `git_dir`, `work_tree`, `bare`, `namespace`, `shallow_file` | `--git-dir`, `--work-tree`, `--bare`, `--namespace`, `--shallow-file` and their env vars |
+| `paginate`, `pager` | `-p`, `-P`, `GIT_PAGER` and `core.pager` given by `-c` or `--config-env` |
+| `literal_pathspecs`, `glob_pathspecs`, `noglob_pathspecs`, `icase_pathspecs` | the pathspec options and their env vars |
+| `replace_objects`, `lazy_fetch`, `optional_locks`, `advice`, `exec_path`, `attr_source` | the other main options and their env vars |
+
+A setting is `None` when the `Git` doesn't decide it. git then takes it from the environment it inherits, its config
+files or its defaults, which `props` never reads.
+
+</details>
+
 ---
 
 ## 🛟 Lenient Mode for Old Repositories

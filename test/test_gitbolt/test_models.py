@@ -496,3 +496,87 @@ class TestGitPropsPathspecs:
     def test_combinations_git_refuses_are_reported_as_given(self):
         props = _props_of(["--glob-pathspecs", "--noglob-pathspecs"])
         assert (props.glob_pathspecs, props.noglob_pathspecs) == (True, True)
+
+
+class TestGitPropsReplaceObjects:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            (["--no-replace-objects"], {}, False),
+            ([], {"GIT_NO_REPLACE_OBJECTS": 1}, False),
+            ([], {"GIT_NO_REPLACE_OBJECTS": True}, False),
+            ([], {"GIT_NO_REPLACE_OBJECTS": False}, False),
+        ],
+    )
+    def test_the_option_or_the_env_var_with_any_value_turns_them_off(
+        self, args: list[str], envs: GitEnvVars, expected: bool | None
+    ):
+        assert _props_of(args, envs).replace_objects is expected
+
+
+class TestGitPropsSwitchesTurnedOffByAnOption:
+    @pytest.mark.parametrize(
+        "prop, flag, env, env_value, expected",
+        [
+            ("lazy_fetch", None, "GIT_NO_LAZY_FETCH", None, None),
+            ("lazy_fetch", None, "GIT_NO_LAZY_FETCH", 1, False),
+            ("lazy_fetch", None, "GIT_NO_LAZY_FETCH", 0, True),
+            ("lazy_fetch", "--no-lazy-fetch", "GIT_NO_LAZY_FETCH", 0, False),
+            ("optional_locks", None, "GIT_OPTIONAL_LOCKS", None, None),
+            ("optional_locks", None, "GIT_OPTIONAL_LOCKS", 0, False),
+            ("optional_locks", None, "GIT_OPTIONAL_LOCKS", True, True),
+            ("optional_locks", "--no-optional-locks", "GIT_OPTIONAL_LOCKS", 1, False),
+            ("advice", None, "GIT_ADVICE", None, None),
+            ("advice", None, "GIT_ADVICE", 0, False),
+            ("advice", None, "GIT_ADVICE", True, True),
+            ("advice", "--no-advice", "GIT_ADVICE", True, False),
+        ],
+    )
+    def test_the_option_turns_it_off_or_else_the_env_var_decides(
+        self,
+        prop: str,
+        flag: str | None,
+        env: str,
+        env_value: Any,
+        expected: bool | None,
+    ):
+        envs: Any = {} if env_value is None else {env: env_value}
+        props = _props_of([] if flag is None else [flag], envs)
+        assert getattr(props, prop) is expected
+
+
+class TestGitPropsExecPath:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_EXEC_PATH": Path("a")}, _REPO / "a"),
+            (["--exec-path=b"], {"GIT_EXEC_PATH": Path("a")}, _REPO / "b"),
+            (["--exec-path=b", "--exec-path=c"], {}, _REPO / "c"),
+            (["-C", "x", "--exec-path=b"], {}, _REPO / "x" / "b"),
+        ],
+    )
+    def test_the_last_option_wins_over_the_env_var_from_effective_dir(
+        self, args: list[str], envs: GitEnvVars, expected: Path | None
+    ):
+        assert _props_of(args, envs).exec_path == expected
+
+    def test_a_bare_exec_path_sets_no_directory(self):
+        assert _props_of(["--exec-path"]).exec_path is None
+
+
+class TestGitPropsAttrSource:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_ATTR_SOURCE": "HEAD"}, "HEAD"),
+            (["--attr-source", "main"], {"GIT_ATTR_SOURCE": "HEAD"}, "main"),
+            (["--attr-source=main", "--attr-source", "v1"], {}, "v1"),
+        ],
+    )
+    def test_the_last_option_wins_over_the_env_var_as_given(
+        self, args: list[str], envs: GitEnvVars, expected: str | None
+    ):
+        assert _props_of(args, envs).attr_source == expected
