@@ -17,6 +17,44 @@ from gitbolt.subprocess.exceptions import GitCmdException
 from gitbolt.subprocess.runner import GitCommandRunner
 
 
+def _message_args(stderr: str | bytes | None) -> tuple[str, ...]:
+    """
+    Get the message arguments of a ``GitCmdException`` from git's stderr.
+
+    Examples:
+
+      * Text is the message as it is:
+
+        >>> _message_args("fatal: bad revision")
+        ('fatal: bad revision',)
+
+      * Bytes are decoded:
+
+        >>> _message_args(b"fatal: bad revision")
+        ('fatal: bad revision',)
+
+      * Bytes that aren't UTF-8 are escaped, so that an error is never hidden by a decoding error:
+
+        >>> _message_args(b"fatal: \\xff")
+        ('fatal: \\\\xff',)
+
+      * There is no message when stderr was not captured, or is empty. The exception then uses its default one:
+
+        >>> _message_args(None)
+        ()
+        >>> _message_args(b"")
+        ()
+
+    :param stderr: stderr of the failed command. ``None`` if it was not captured.
+    :return: the message as the only item, or an empty tuple for the default message.
+    """
+    if not stderr:
+        return ()
+    if isinstance(stderr, bytes):
+        return (stderr.decode("utf-8", errors="backslashreplace"),)
+    return (stderr,)
+
+
 class SimpleGitCR(GitCommandRunner):
     """
     Simple git command runner that simply runs everything `as-is` in a subprocess.
@@ -94,7 +132,7 @@ class SimpleGitCR(GitCommandRunner):
             )
         except subprocess.CalledProcessError as e:
             raise GitCmdException(
-                e.stderr, called_process_error=e, exit_code=e.returncode
+                *_message_args(e.stderr), called_process_error=e, exit_code=e.returncode
             ) from e
 
     @overload
