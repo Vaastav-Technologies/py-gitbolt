@@ -374,3 +374,69 @@ class TestGitPropsShallowFile:
         self, args: list[str], envs: GitEnvVars, expected: Path | None
     ):
         assert _props_of(args, envs).shallow_file == expected
+
+
+class TestGitPropsPaginate:
+    @pytest.mark.parametrize(
+        "args, expected",
+        [
+            ([], None),
+            (["-p"], True),
+            (["--no-pager"], False),
+            (["-p", "-P"], False),
+            (["-P", "--paginate"], True),
+            (["-P", "-C", "x", "-p", "--bare"], True),
+        ],
+    )
+    def test_the_last_of_p_and_no_pager_wins(
+        self, args: list[str], expected: bool | None
+    ):
+        assert _props_of(args).paginate is expected
+
+
+class TestGitPropsPager:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_PAGER": "less"}, "less"),
+            (["-c", "core.pager=more"], {"GIT_PAGER": "less"}, "less"),
+            (["-c", "core.pager=more"], {}, "more"),
+            (["-c", "core.pager=more", "-c", "CORE.PAGER=most"], {}, "most"),
+            (["-c", "core.pager="], {}, ""),
+            ([], {"GIT_PAGER": "cat"}, "cat"),
+            (["-c", "core.editor=vi"], {}, None),
+        ],
+    )
+    def test_git_pager_wins_over_the_last_core_pager(
+        self, args: list[str], envs: GitEnvVars, expected: str | None
+    ):
+        assert _props_of(args, envs).pager == expected
+
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            (["--config-env", "core.pager=GIT_EDITOR"], {"GIT_EDITOR": "vi"}, "vi"),
+            (["--config-env", "core.pager=MY_PAGER"], {}, None),
+            (
+                ["--config-env", "core.pager=GIT_EDITOR", "-c", "core.pager=more"],
+                {"GIT_EDITOR": "vi"},
+                "more",
+            ),
+            (
+                ["-c", "core.pager=more", "--config-env", "core.pager=GIT_EDITOR"],
+                {"GIT_EDITOR": "vi"},
+                "vi",
+            ),
+        ],
+    )
+    def test_config_env_takes_the_value_of_an_env_var_the_props_hold(
+        self, args: list[str], envs: GitEnvVars, expected: str | None
+    ):
+        assert _props_of(args, envs).pager == expected
+
+    def test_a_core_pager_without_a_value_isnt_a_pager(self):
+        """
+        ``-c core.pager`` alone is ``True``, which git refuses for a command.
+        """
+        assert _props_of(["-c", "core.pager=more", "-c", "core.pager"]).pager is None
