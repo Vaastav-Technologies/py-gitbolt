@@ -7,12 +7,14 @@ Utility functions related to processors specific to git commands using subproces
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from vt.utils.commons.commons.core_py import is_unset, not_none_not_unset, Unset
 
+from gitbolt.exceptions import GitUnreadablePropsException
 from gitbolt.subprocess.constants import (
     GIT_MAIN_OPT_CLI_NAMES,
+    GIT_MAIN_OPT_EQUALS_VALUE_FIELDS,
     GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS,
 )
 
@@ -317,3 +319,140 @@ def git_main_opts_clean_cap_c(main_opts: list[str]) -> list[str]:
     for index in git_main_opts_cap_c_indices(main_opts):
         removed.update((index, index + 1))
     return [opt for i, opt in enumerate(main_opts) if i not in removed]
+
+
+# region reading main options back
+
+UNREADABLE_NOT_AN_OPTION: Final[str] = (
+    "git takes it for the subcommand, not for a main option"
+)
+UNREADABLE_MISSING_VALUE: Final[str] = "it takes a value, and none is given"
+UNREADABLE_CONFIG_ENV: Final[str] = "git needs <name>=<envvar>, with an env var name"
+"""
+The reasons given to ``GitUnreadablePropsException`` for main options that can't be read back.
+"""
+
+GIT_MAIN_OPTS_WITH_EQUALS_VALUE: frozenset[str] = frozenset(
+    GIT_MAIN_OPT_CLI_NAMES[field] for field in GIT_MAIN_OPT_EQUALS_VALUE_FIELDS
+)
+"""
+The main git options that take their value after ``=`` (``--git-dir=<path>``), as git 2.53.0's ``handle_options()``
+reads them.
+"""
+
+def git_main_opt_split(
+    main_opts: Sequence[str], index: int
+) -> tuple[str, str | None, int]:
+    """
+    Split the main option at ``index`` into its name and value, as git reads it.
+
+    Examples:
+
+      * A flag has no value:
+
+        >>> git_main_opt_split(["--bare"], 0)
+        ('--bare', None, 1)
+
+      * An option that takes a value takes the next argument, whatever it looks like:
+
+        >>> git_main_opt_split(["-c", "-C"], 0)
+        ('-c', '-C', 2)
+
+      * The ``=`` form carries its value:
+
+        >>> git_main_opt_split(["--git-dir=repo/.git"], 0)
+        ('--git-dir', 'repo/.git', 1)
+
+      * An argument that isn't an option ends git's main options:
+
+        >>> git_main_opt_split(["status"], 0)
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read 'status' back into props: git takes it for the subcommand, not for a main option.
+
+      * An option without its value is refused:
+
+        >>> git_main_opt_split(["--namespace"], 0)
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read '--namespace' back into props: it takes a value, and none is given.
+
+    :param main_opts: git's main options, as on the command line.
+    :param index: the index of the option to split.
+    :return: the option's name, its value or ``None`` for a flag, and the index of the next option.
+    :raises GitUnreadablePropsException: when the argument isn't an option, or a value is missing.
+    """
+    arg = main_opts[index]
+    if not arg.startswith("-"):
+        raise GitUnreadablePropsException(arg, UNREADABLE_NOT_AN_OPTION)
+    if arg in GIT_MAIN_OPTS_WITH_VALUE:
+        if index + 1 >= len(main_opts):
+            raise GitUnreadablePropsException(arg, UNREADABLE_MISSING_VALUE)
+        return arg, main_opts[index + 1], index + 2
+    name, equals, value = arg.partition("=")
+    if equals and name in GIT_MAIN_OPTS_WITH_EQUALS_VALUE:
+        return name, value, index + 1
+    return arg, None, index + 1
+
+
+def git_config_param_split(param: str) -> tuple[str, str | bool]:
+    """
+    Split a ``-c`` parameter into its key and value, at the first ``=``, as git does.
+
+    Examples:
+
+      * A key alone is true:
+
+        >>> git_config_param_split("core.bare")
+        ('core.bare', True)
+
+      * An empty value stays empty:
+
+        >>> git_config_param_split("user.name=")
+        ('user.name', '')
+
+      * Only the first ``=`` splits, so the value keeps the others:
+
+        >>> git_config_param_split("alias.x=!a=b")
+        ('alias.x', '!a=b')
+
+    :param param: the value given to ``-c``.
+    :return: the config key, and its value or ``True``.
+    """
+    key, equals, value = param.partition("=")
+    return (key, value) if equals else (key, True)
+
+
+def git_config_env_split(param: str) -> tuple[str, str]:
+    """
+    Split a ``--config-env`` parameter into its config key and env var name, at the last ``=``, as git does.
+
+    Examples:
+
+      * The env var name follows the last ``=``:
+
+        >>> git_config_env_split("http.extraHeader=GIT_AUTH")
+        ('http.extraHeader', 'GIT_AUTH')
+
+        >>> git_config_env_split("a=b=ENV")
+        ('a=b', 'ENV')
+
+      * git refuses a parameter without ``=`` or without an env var name:
+
+        >>> git_config_env_split("core.bare")
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read 'core.bare' back into props: git needs <name>=<envvar>, with an env var name.
+
+        >>> git_config_env_split("core.bare=")
+        Traceback (most recent call last):
+        gitbolt.exceptions.GitUnreadablePropsException: Can't read 'core.bare=' back into props: git needs <name>=<envvar>, with an env var name.
+
+    :param param: the value given to ``--config-env``.
+    :return: the config key and the env var name.
+    :raises GitUnreadablePropsException: when there is no ``=`` or no env var name.
+    """
+    key, equals, env_name = param.rpartition("=")
+    if not equals or not env_name:
+        raise GitUnreadablePropsException(param, UNREADABLE_CONFIG_ENV)
+    return key, env_name
+
+
+# endregion
