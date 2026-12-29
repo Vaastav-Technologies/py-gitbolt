@@ -552,6 +552,17 @@ Transformers for formatting/parsing can be added later.
 
 ---
 
+## 🧪 Pytest Fixtures
+
+Installing gitbolt gives your pytest tests three ready-made fixtures:
+- repo_root: an empty temporary directory.
+- repo_remote: an empty bare repository.
+- repo_local: a clone of repo_remote.
+
+To use your own version of one, define a fixture with the same name. To turn them all off, run pytest -p no:gitbolt_fixtures
+
+---
+
 ## 📄 More Information
 
 - 📜 [License (Apache-2.0)](./LICENSE)
