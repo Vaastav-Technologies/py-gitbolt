@@ -435,7 +435,7 @@ class SimpleGitCommand(GitCommand, RootDirOp):
         :param git_root_dir: Path to the git repo root directory. Defaults to current working directory.
         """
         super().__init__(runner)
-        self.git_root_dir = Path.cwd() if git_root_dir is None else git_root_dir
+        self._git_root_dir = Path.cwd() if git_root_dir is None else git_root_dir
         self._version_subcmd = version_subcmd or VersionCommandImpl(self)
         self._ls_tree = ls_tree_subcmd or LsTreeCommandImpl(self.root_dir, self)
         self._add_subcmd = add_subcmd or AddCommandImpl(self.root_dir, self)
@@ -509,7 +509,16 @@ class SimpleGitCommand(GitCommand, RootDirOp):
     @override
     @property
     def root_dir(self) -> Path:
-        return self.git_root_dir
+        return self._git_root_dir
+
+    @property
+    def git_root_dir(self) -> Path:
+        """
+        Get the directory this git was made for, where its commands start: the same as ``root_dir``.
+
+        It is read-only, as a ``Git`` doesn't change once made. Make a new one for another directory.
+        """
+        return self.root_dir
 
     @override
     def _start_dir(self) -> Path:
@@ -580,7 +589,16 @@ class CLISimpleGitCommand(SimpleGitCommand):
         )
         self._main_cmd_cli_opts = opts.copy() if opts is not None else None
         self._cmd_cli_envs = envs.copy() if envs is not None else None
-        self.prefer_cli = prefer_cli
+        self._prefer_cli = prefer_cli
+
+    @property
+    def prefer_cli(self) -> bool:
+        """
+        Tell whether the CLI options and env vars come after the overrides, and so win over them.
+
+        It is read-only, as a ``Git`` doesn't change once made. Make a new one to change it.
+        """
+        return self._prefer_cli
 
     @override
     def build_main_cmd_args(self) -> list[str]:
