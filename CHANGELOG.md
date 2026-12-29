@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Date format: YYYY-MM-DD
 
+## [0.0.1] - 2026-12-29
+
+### Added
+
+- `Git.props` tells what a `Git` will run with, without running git:
+  - What it was given: `opts`, its main options as given, overrides included; `opts_in_order()`, each of them in the
+    order git reads them; and `envs`, the env vars it gives git. Options and env vars given as text, as from the
+    command line, are read too. A bare `--exec-path` is read as `get_exec_path`.
+  - The settings git ends up with, as git 2.53.0 works them out from those options and env vars:
+    - repository: `effective_dir` (the directory its commands run in, after every `-C`), `git_dir`, `work_tree`,
+      `bare`, `namespace` and `shallow_file`;
+    - pager: `paginate` and `pager`;
+    - pathspecs: `literal_pathspecs`, `glob_pathspecs`, `noglob_pathspecs` and `icase_pathspecs`;
+    - behaviour: `replace_objects`, `lazy_fetch`, `optional_locks`, `advice`, `exec_path` and `attr_source`.
+
+    Each but `effective_dir` is `None` when the `Git` leaves it to git.
+- `GitProps`, `GitOpts`, `GitReadOpts` and `GitEnvVars` can be imported from `gitbolt`.
+- `GitEnvVars` takes `GIT_NAMESPACE`, `GIT_SHALLOW_FILE`, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`,
+  `GIT_NOGLOB_PATHSPECS`, `GIT_ICASE_PATHSPECS`, `GIT_NO_LAZY_FETCH`, `GIT_OPTIONAL_LOCKS`, `GIT_EXEC_PATH` and
+  `GIT_ATTR_SOURCE`.
+- `GitUnreadablePropsException` is raised on reading `props` when a setting can't be read back, like a main option
+  that git doesn't have, or an env var of the wrong type. Commands still run.
+- Lenient mode: with `GB_LENIENT=1`, gitbolt reads commits with broken dates, with a `GitLenientWarning`, instead of
+  refusing them. `cat_file_commit_data()` also takes `lenient`, to choose per call.
+
+### Changed
+
+- Every command starts in the directory of its `Git`, as `git -C` does. `version()`, `exec_path()`, `html_path()`,
+  `info_path()`, `man_path()` and `hash_object_subcmd()` started in the current directory instead.
+- `git_root_dir` and `prefer_cli` of a `Git` are read-only. Assigning either raises `AttributeError`. Pass them to
+  `get_git()` or `get_git_command()` instead.
+- A commit date that isn't well formed is refused with `GitExitingException`, unless lenient mode is on.
+
+### Fixed
+
+- Commit times read with `cat_file_commit_data()` keep the commit's own offset. They were moved by the difference
+  between the machine's time zone and the commit's.
+- Main options given as text, combined with a `C` override, no longer raise `IndexError` or lose the wrong
+  arguments when another option's value is `-C` (like `--namespace -C`), or when the text ends with `-C`.
+- Unlocking a worktree runs `git worktree unlock` instead of `git worktree lock`.
+
 ## [0.0.1.dev3] - 2026-12-25
 
 ### Added
