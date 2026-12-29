@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from functools import cached_property
 from pathlib import Path
@@ -857,6 +858,121 @@ class GitLsTreeOpts(TypedDict, total=False):
     """
 
 
+# region names of the keys
+@dataclass(frozen=True)
+class GitReadOptNames:
+    """
+    The name of each ``GitReadOpts`` key, as an attribute of the same name.
+
+    Code that looks up a key by a name it holds, rather than as a literal of a ``TypedDict``, takes the name from
+    here, so that mypy catches a misspelt one. Its fields are exactly the keys of ``GitReadOpts``.
+
+    Examples:
+
+      * A key's name is the attribute of that name:
+
+        >>> GIT_READ_OPT_NAMES.glob_pathspecs
+        'glob_pathspecs'
+    """
+
+    C: str = "C"
+    c: str = "c"
+    config_env: str = "config_env"
+    exec_path: str = "exec_path"
+    paginate: str = "paginate"
+    no_pager: str = "no_pager"
+    git_dir: str = "git_dir"
+    work_tree: str = "work_tree"
+    namespace: str = "namespace"
+    bare: str = "bare"
+    no_replace_objects: str = "no_replace_objects"
+    no_lazy_fetch: str = "no_lazy_fetch"
+    no_optional_locks: str = "no_optional_locks"
+    no_advice: str = "no_advice"
+    literal_pathspecs: str = "literal_pathspecs"
+    glob_pathspecs: str = "glob_pathspecs"
+    noglob_pathspecs: str = "noglob_pathspecs"
+    icase_pathspecs: str = "icase_pathspecs"
+    list_cmds: str = "list_cmds"
+    attr_source: str = "attr_source"
+    shallow_file: str = "shallow_file"
+    no_literal_pathspecs: str = "no_literal_pathspecs"
+    get_exec_path: str = "get_exec_path"
+    html_path: str = "html_path"
+    man_path: str = "man_path"
+    info_path: str = "info_path"
+    help: str = "help"
+    version: str = "version"
+
+
+GIT_READ_OPT_NAMES: Final[GitReadOptNames] = GitReadOptNames()
+"""
+The names of the ``GitReadOpts`` keys. See ``GitReadOptNames``.
+"""
+
+
+@dataclass(frozen=True)
+class GitEnvVarNames:
+    """
+    The name of each ``GitEnvVars`` key, as an attribute of the same name.
+
+    Code that looks up an env var by a name it holds, rather than as a literal of a ``TypedDict``, takes the name from
+    here, so that mypy catches a misspelt one. Its fields are exactly the keys of ``GitEnvVars``.
+
+    Examples:
+
+      * An env var's name is the attribute of that name:
+
+        >>> GIT_ENV_VAR_NAMES.GIT_DIR
+        'GIT_DIR'
+    """
+
+    GIT_AUTHOR_NAME: str = "GIT_AUTHOR_NAME"
+    GIT_AUTHOR_EMAIL: str = "GIT_AUTHOR_EMAIL"
+    GIT_AUTHOR_DATE: str = "GIT_AUTHOR_DATE"
+    GIT_COMMITTER_NAME: str = "GIT_COMMITTER_NAME"
+    GIT_COMMITTER_EMAIL: str = "GIT_COMMITTER_EMAIL"
+    GIT_COMMITTER_DATE: str = "GIT_COMMITTER_DATE"
+    GIT_EDITOR: str = "GIT_EDITOR"
+    GIT_PAGER: str = "GIT_PAGER"
+    GIT_SSH: str = "GIT_SSH"
+    GIT_SSH_COMMAND: str = "GIT_SSH_COMMAND"
+    GIT_TRACE: str = "GIT_TRACE"
+    GIT_TRACE_SETUP: str = "GIT_TRACE_SETUP"
+    GIT_TRACE_PACKET: str = "GIT_TRACE_PACKET"
+    GIT_TRACE_PERFORMANCE: str = "GIT_TRACE_PERFORMANCE"
+    GIT_TRACE_PACK_ACCESS: str = "GIT_TRACE_PACK_ACCESS"
+    GIT_TRACE_SHALLOW: str = "GIT_TRACE_SHALLOW"
+    GIT_TRACE_CURL: str = "GIT_TRACE_CURL"
+    GIT_REDACT_COOKIES: str = "GIT_REDACT_COOKIES"
+    GIT_CONFIG_NOSYSTEM: str = "GIT_CONFIG_NOSYSTEM"
+    GIT_CONFIG_GLOBAL: str = "GIT_CONFIG_GLOBAL"
+    GIT_ADVICE: str = "GIT_ADVICE"
+    GIT_DIR: str = "GIT_DIR"
+    GIT_WORK_TREE: str = "GIT_WORK_TREE"
+    GIT_INDEX_FILE: str = "GIT_INDEX_FILE"
+    GIT_OBJECT_DIRECTORY: str = "GIT_OBJECT_DIRECTORY"
+    GIT_ALTERNATE_OBJECT_DIRECTORIES: str = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+    GIT_TERMINAL_PROMPT: str = "GIT_TERMINAL_PROMPT"
+    GIT_HTTP_USER_AGENT: str = "GIT_HTTP_USER_AGENT"
+    HTTP_PROXY: str = "HTTP_PROXY"
+    HTTPS_PROXY: str = "HTTPS_PROXY"
+    ALL_PROXY: str = "ALL_PROXY"
+    NO_PROXY: str = "NO_PROXY"
+    GIT_NO_REPLACE_OBJECTS: str = "GIT_NO_REPLACE_OBJECTS"
+    GIT_NAMESPACE: str = "GIT_NAMESPACE"
+    GIT_SHALLOW_FILE: str = "GIT_SHALLOW_FILE"
+    HOME: str = "HOME"
+    GNUPGHOME: str = "GNUPGHOME"
+
+
+GIT_ENV_VAR_NAMES: Final[GitEnvVarNames] = GitEnvVarNames()
+"""
+The names of the ``GitEnvVars`` keys. See ``GitEnvVarNames``.
+"""
+# endregion
+
+
 # region GitProps
 GIT_PROPS_WRONG_TYPE_MSG: Final[str] = "GitProps {param} must be a {expected}, not {actual}."
 """
@@ -1096,15 +1212,15 @@ class GitProps:
 
         :return: the repository directory, or ``None`` when these props don't set it.
         """
-        env = self._env("GIT_DIR")
+        env = self._env(GIT_ENV_VAR_NAMES.GIT_DIR)
         git_dir = None if env is None else self.effective_dir / env
         cwd = self._start_dir
         for entry in self._entries():
-            if "C" in entry:
-                cwd = cwd.joinpath(*entry["C"])
-            elif "git_dir" in entry:
-                git_dir = self.effective_dir / entry["git_dir"]
-            elif entry.get("bare") is True and git_dir is None:
+            if GIT_READ_OPT_NAMES.C in entry:
+                cwd = cwd.joinpath(*entry[GIT_READ_OPT_NAMES.C])
+            elif GIT_READ_OPT_NAMES.git_dir in entry:
+                git_dir = self.effective_dir / entry[GIT_READ_OPT_NAMES.git_dir]
+            elif entry.get(GIT_READ_OPT_NAMES.bare) is True and git_dir is None:
                 git_dir = cwd
         return git_dir
 
@@ -1136,7 +1252,7 @@ class GitProps:
 
         :return: the working tree, or ``None`` when these props don't set it.
         """
-        work_tree = self._last("GIT_WORK_TREE", "work_tree")
+        work_tree = self._last(GIT_ENV_VAR_NAMES.GIT_WORK_TREE, GIT_READ_OPT_NAMES.work_tree)
         return None if work_tree is None else self.effective_dir / work_tree
 
     @cached_property
@@ -1159,7 +1275,7 @@ class GitProps:
 
         :return: ``True``, or ``None`` when these props don't decide it.
         """
-        return True if any(entry.get("bare") is True for entry in self._entries()) else None
+        return True if any(entry.get(GIT_READ_OPT_NAMES.bare) is True for entry in self._entries()) else None
 
     @cached_property
     def namespace(self) -> str | None:
@@ -1185,7 +1301,7 @@ class GitProps:
 
         :return: the namespace, or ``None`` when these props don't set it.
         """
-        return self._last("GIT_NAMESPACE", "namespace")
+        return self._last(GIT_ENV_VAR_NAMES.GIT_NAMESPACE, GIT_READ_OPT_NAMES.namespace)
 
     @cached_property
     def shallow_file(self) -> Path | None:
@@ -1214,7 +1330,7 @@ class GitProps:
 
         :return: the shallow file, or ``None`` when these props don't set it.
         """
-        shallow_file = self._last("GIT_SHALLOW_FILE", "shallow_file")
+        shallow_file = self._last(GIT_ENV_VAR_NAMES.GIT_SHALLOW_FILE, GIT_READ_OPT_NAMES.shallow_file)
         return None if shallow_file is None else self.effective_dir / shallow_file
 
     # endregion
