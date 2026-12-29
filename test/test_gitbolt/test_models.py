@@ -6,14 +6,21 @@ Tests for the models of ``gitbolt.models``.
 """
 
 import threading
+from dataclasses import fields
 from pathlib import Path
-from typing import Any
+from typing import Any, get_type_hints
 
 import pytest
 from vt.utils.commons.commons.core_py import UNSET
 
 from gitbolt import GitProps
-from gitbolt.models import GitEnvVars, GitOpts, GitReadOpts
+from gitbolt.models import (
+    GIT_ENV_VAR_NAMES,
+    GIT_READ_OPT_NAMES,
+    GitEnvVars,
+    GitOpts,
+    GitReadOpts,
+)
 from gitbolt.subprocess.utils.main_cmd import (
     parse_git_main_read_opts,
     read_git_main_read_opts,
@@ -32,6 +39,25 @@ def _props_of(args: list[str], envs: GitEnvVars | None = None) -> GitProps:
         _REPO,
         read_git_main_read_opts(args),
     )
+
+
+class TestTheNamesOfTheKeysAreExactlyTheKeys:
+    @pytest.mark.parametrize(
+        "names, typed_dict",
+        [(GIT_READ_OPT_NAMES, GitReadOpts), (GIT_ENV_VAR_NAMES, GitEnvVars)],
+    )
+    def test_the_fields_are_the_keys_of_the_typed_dict(self, names, typed_dict):
+        assert [field.name for field in fields(names)] == list(
+            get_type_hints(typed_dict)
+        )
+
+    @pytest.mark.parametrize("names", [GIT_READ_OPT_NAMES, GIT_ENV_VAR_NAMES])
+    def test_each_name_is_the_name_of_its_field(self, names):
+        assert all(getattr(names, field.name) == field.name for field in fields(names))
+
+    def test_a_name_is_its_literal_key(self):
+        assert GIT_READ_OPT_NAMES.glob_pathspecs == "glob_pathspecs"
+        assert GIT_ENV_VAR_NAMES.GIT_DIR == "GIT_DIR"
 
 
 class TestGitPropsCopies:
