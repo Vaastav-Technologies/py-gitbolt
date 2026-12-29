@@ -84,6 +84,15 @@ when in doubt.
   own doctests.
 - **A suppression covers one object and says why**: put the name on its own line and write the reason after the code,
   e.g. `UNSET,  # noqa: F401 - the module doctests use it`. The same goes for `# type: ignore[...]`.
+- **Names come from one source**, never repeated as literals: CLI names from `GIT_MAIN_OPT_CLI_NAMES`, the keys of
+  `GitReadOpts` and `GitEnvVars` from `GIT_READ_OPT_NAMES` and `GIT_ENV_VAR_NAMES`. A test ties each name holder to
+  what it names, so a new key can't be left out. The interface modules never import the backend's constants.
+- **Read back what was given.** A method that reports settings (like `Git.props`) gives the options and env vars as
+  they were given, in order, without consolidating or interpreting them, and doesn't stop early unless the input
+  can't be read. Each setting derived from them is its own property, `None` when they don't decide it.
+- **An override keeps the type-check guarantees**: it must never type-check when it would make git do something other
+  than run the command. A form that only reports (a bare `--exec-path`) is a read-only flag (`get_exec_path`), never a
+  value an override can set.
 
 ## Tests
 
@@ -101,12 +110,27 @@ when in doubt.
 - **Test every backend, as extensively as possible.** Once a second backend exists, the same tests run against each
   backend through a backend-parametrized fixture. Each behaviour a backend builds or delegates (see Backends) is
   checked against git's own result.
+- **Check derived settings against git itself** where git can report them (`rev-parse`, `git var`, how a command
+  behaves), not only against hand-written expectations.
+- **Never depend on which git `PATH` finds.** Env overrides replace the whole environment (#6), so a `Git` with envs
+  may run another git than one without (#193). Check the output, not that it equals another `Git`'s.
 
 ## Git and releases
 
 - `develop` is the integration branch; `main` is the default branch on GitHub.
 - **Never push**, branches or tags. Pushing a `v*.*.*` tag publishes to PyPI without waiting for the tests.
 - **Merge with `--no-ff`**, always.
+- **Small stacked PRs.** A feature is split into small PRs with a stated review order, one branch each
+  (`feat/<topic>-<piece>`), stacked on the feature branch and linked in a GitHub stack. The feature branch reaches
+  `develop` by one final PR. Before a merged stacked branch is deleted, the PR on it is retargeted, as GitHub closes
+  a PR whose base is deleted.
+- **Review fixes don't rebase.** Once a PR is under review, a fix is a new commit on its branch, never a rebase or a
+  force-push. It reaches the branches above by a signed merge of the parent into the child ("Take in the review fixes
+  of #N"), which also holds the child's adaptations, and says so.
+- **`CHANGELOG.md` and the version change only on `develop`**, after the merges, never on a PR branch, where they
+  would conflict with other merges.
+- **Closing keywords act only on merges into `main`.** After a merge into `develop`, close the issues it resolves by
+  hand.
 - **Commits are atomic**: one logical change that passes the tests on its own. Technical detail goes in the commit,
   merge and tag messages.
 - **`CHANGELOG.md` is for users**: say what they get, not which functions changed. Anything users switch or configure
