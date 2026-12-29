@@ -1484,7 +1484,10 @@ class GitProps:
 
         :return: whether it is on, or ``None`` when these props don't decide it.
         """
-        return self._flag("GIT_LITERAL_PATHSPECS", {"literal_pathspecs": True, "no_literal_pathspecs": False})
+        return self._flag(
+            GIT_ENV_VAR_NAMES.GIT_LITERAL_PATHSPECS,
+            {GIT_READ_OPT_NAMES.literal_pathspecs: True, GIT_READ_OPT_NAMES.no_literal_pathspecs: False},
+        )
 
     @cached_property
     def glob_pathspecs(self) -> bool | None:
@@ -1510,7 +1513,7 @@ class GitProps:
 
         :return: whether it is on, or ``None`` when these props don't decide it.
         """
-        return self._flag("GIT_GLOB_PATHSPECS", {"glob_pathspecs": True})
+        return self._flag(GIT_ENV_VAR_NAMES.GIT_GLOB_PATHSPECS, {GIT_READ_OPT_NAMES.glob_pathspecs: True})
 
     @cached_property
     def noglob_pathspecs(self) -> bool | None:
@@ -1533,7 +1536,7 @@ class GitProps:
 
         :return: whether it is on, or ``None`` when these props don't decide it.
         """
-        return self._flag("GIT_NOGLOB_PATHSPECS", {"noglob_pathspecs": True})
+        return self._flag(GIT_ENV_VAR_NAMES.GIT_NOGLOB_PATHSPECS, {GIT_READ_OPT_NAMES.noglob_pathspecs: True})
 
     @cached_property
     def icase_pathspecs(self) -> bool | None:
@@ -1556,7 +1559,7 @@ class GitProps:
 
         :return: whether it is on, or ``None`` when these props don't decide it.
         """
-        return self._flag("GIT_ICASE_PATHSPECS", {"icase_pathspecs": True})
+        return self._flag(GIT_ENV_VAR_NAMES.GIT_ICASE_PATHSPECS, {GIT_READ_OPT_NAMES.icase_pathspecs: True})
 
     # endregion
 
