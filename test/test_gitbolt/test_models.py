@@ -440,3 +440,59 @@ class TestGitPropsPager:
         ``-c core.pager`` alone is ``True``, which git refuses for a command.
         """
         assert _props_of(["-c", "core.pager=more", "-c", "core.pager"]).pager is None
+
+
+class TestGitPropsPathspecs:
+    @pytest.mark.parametrize(
+        "args, envs, expected",
+        [
+            ([], {}, None),
+            ([], {"GIT_LITERAL_PATHSPECS": 1}, True),
+            ([], {"GIT_LITERAL_PATHSPECS": 0}, False),
+            ([], {"GIT_LITERAL_PATHSPECS": False}, False),
+            (["--literal-pathspecs"], {"GIT_LITERAL_PATHSPECS": 0}, True),
+            (["--no-literal-pathspecs"], {"GIT_LITERAL_PATHSPECS": 1}, False),
+            (["--no-literal-pathspecs", "--literal-pathspecs"], {}, True),
+            (["--literal-pathspecs", "--no-literal-pathspecs"], {}, False),
+        ],
+    )
+    def test_literal_is_the_last_option_or_the_env_var(
+        self, args: list[str], envs: GitEnvVars, expected: bool | None
+    ):
+        assert _props_of(args, envs).literal_pathspecs is expected
+
+    @pytest.mark.parametrize(
+        "prop, flag, env",
+        [
+            ("glob_pathspecs", "--glob-pathspecs", "GIT_GLOB_PATHSPECS"),
+            ("noglob_pathspecs", "--noglob-pathspecs", "GIT_NOGLOB_PATHSPECS"),
+            ("icase_pathspecs", "--icase-pathspecs", "GIT_ICASE_PATHSPECS"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "given_flag, env_value, expected",
+        [
+            (False, None, None),
+            (False, 1, True),
+            (False, 0, False),
+            (False, True, True),
+            (True, None, True),
+            (True, 0, True),
+        ],
+    )
+    def test_each_other_is_its_option_or_else_its_env_var(
+        self,
+        prop: str,
+        flag: str,
+        env: str,
+        given_flag: bool,
+        env_value: Any,
+        expected: bool | None,
+    ):
+        envs: Any = {} if env_value is None else {env: env_value}
+        props = _props_of([flag] if given_flag else [], envs)
+        assert getattr(props, prop) is expected
+
+    def test_combinations_git_refuses_are_reported_as_given(self):
+        props = _props_of(["--glob-pathspecs", "--noglob-pathspecs"])
+        assert (props.glob_pathspecs, props.noglob_pathspecs) == (True, True)
