@@ -190,3 +190,12 @@ The ``GitReadOpts`` field that each field's main option stands for when it is gi
 ``--exec-path`` prints a path and exits instead of setting one, so it is a flag of its own, ``get_exec_path``, which
 has the same CLI name and isn't in ``GitOpts``.
 """
+GIT_MAIN_OPT_LIST_FIELDS: Final[frozenset[str]] = frozenset({"C"})
+"""
+The ``GitReadOpts`` fields that each of their main options adds a value to, in order (every ``-C``).
+"""
+GIT_MAIN_OPT_DICT_FIELDS: Final[frozenset[str]] = frozenset({"c", "config_env"})
+"""
+The ``GitReadOpts`` fields that each of their main options adds a key to (``-c`` and ``--config-env``). A key given
+again keeps its last value.
+"""

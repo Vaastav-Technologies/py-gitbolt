@@ -5,17 +5,20 @@
 Utility functions related to processors specific to git commands using subprocess.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from vt.utils.commons.commons.core_py import is_unset, not_none_not_unset, Unset
 
 from gitbolt.exceptions import GitUnreadablePropsException
+from gitbolt.models import GitReadOpts
 from gitbolt.subprocess.constants import (
     GIT_MAIN_OPT_CLI_NAMES,
     GIT_MAIN_OPT_EQUALS_VALUE_FIELDS,
     GIT_MAIN_OPT_SEPARATE_VALUE_FIELDS,
+    GIT_MAIN_OPT_LIST_FIELDS,
+    GIT_MAIN_OPT_DICT_FIELDS,
 )
 
 
@@ -453,6 +456,53 @@ def git_config_env_split(param: str) -> tuple[str, str]:
     if not equals or not env_name:
         raise GitUnreadablePropsException(param, UNREADABLE_CONFIG_ENV)
     return key, env_name
+
+
+def git_read_opts_combine(entries: Iterable[GitReadOpts]) -> GitReadOpts:
+    """
+    Combine ``GitReadOpts`` given one after the other into one, field by field.
+
+    A field given again takes its later value, except that a list field (``C``) adds the later values after the
+    earlier ones, and a dict field (``c``, ``config_env``) adds the later keys, a key given again keeping its later
+    value. Different fields never change each other.
+
+    Examples:
+
+      * ``-C`` adds up, ``-c`` adds keys, and the rest takes the later value:
+
+        >>> _opts = git_read_opts_combine(
+        ...     [  # type: ignore[list-item] - plain dicts stand for the GitReadOpts entries
+        ...         {"C": [Path("a")]}, {"namespace": "x"}, {"C": [Path("b")]}, {"namespace": "y"}
+        ...     ]
+        ... )
+        >>> _opts == {"C": [Path("a"), Path("b")], "namespace": "y"}
+        True
+
+        >>> git_read_opts_combine(
+        ...     [  # type: ignore[list-item] - plain dicts stand for the GitReadOpts entries
+        ...         {"c": {"a.b": "1"}}, {"c": {"a.c": "2"}}, {"c": {"a.b": "5"}}
+        ...     ]
+        ... )
+        {'c': {'a.b': '5', 'a.c': '2'}}
+
+      * Nothing gives nothing:
+
+        >>> git_read_opts_combine([])
+        {}
+
+    :param entries: the ``GitReadOpts`` to combine, in order. They aren't changed.
+    :return: a new ``GitReadOpts`` with every field given.
+    """
+    combined: dict[str, Any] = {}
+    for entry in entries:
+        for field, value in cast(Mapping[str, Any], entry).items():
+            if field in GIT_MAIN_OPT_LIST_FIELDS:
+                combined[field] = [*combined.get(field, []), *value]
+            elif field in GIT_MAIN_OPT_DICT_FIELDS:
+                combined[field] = {**combined.get(field, {}), **value}
+            else:
+                combined[field] = value
+    return cast(GitReadOpts, combined)
 
 
 # endregion
