@@ -107,4 +107,6 @@ class GitCmdException(GitException, VTCmdException):
     ... rest examples mimic ``VTCmdException``.
     """
 
-    pass
+    def __reduce__(self):
+        # The default exception reducer calls the constructor without its required keywords.
+        return BaseException.__new__, (type(self), *self.args), self.__dict__
