@@ -79,6 +79,21 @@ def test_tree_content_is_as_ls_tree_gives_it(git: SimpleGitCommand, ses: GitSess
     assert content == ls_tree(git, tree)
 
 
+@pytest.mark.parametrize("mode", [b"100664", b"100655", b"100700"])
+def test_legacy_file_mode_is_as_ls_tree_gives_it(
+    git: SimpleGitCommand, ses: GitSession, mode: bytes
+) -> None:
+    blob = write(git, b"content")
+    raw = mode + b" file\0" + bytes.fromhex(blob.decode())
+    writer = git.writing_hash_object_subcmd()
+    tree = writer.hash_object(stdin=raw, t="tree", w=True, literally=True).encode()
+
+    data = cat_file_tree_data(ses.commands.cat_file, tree)
+    assert list(islice(data, MAX_ENTRIES)) == [(mode, blob, b"file")]
+    content = cat_file_tree_content(ses.commands.cat_file, tree)
+    assert list(islice(content, MAX_ENTRIES)) == ls_tree(git, tree)
+
+
 def test_recursive_tree_data_is_as_ls_tree_gives_it(git: SimpleGitCommand, ses: GitSession, tree: bytes) -> None:
     content = list(islice(cat_file_tree_content(ses.commands.cat_file, tree, recursive=True), MAX_ENTRIES))
 

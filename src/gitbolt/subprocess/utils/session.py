@@ -254,18 +254,22 @@ def cat_file_tree_content(cat_file_popen: subprocess.Popen[bytes], tree_hash: by
     :raises GitExitingException: when ``tree_hash`` is not the hash of a valid git tree.
     """
     for mode, sha, filename in cat_file_tree_data(cat_file_popen, tree_hash, recursive):
+        objmode = int(mode, 8)
         if mode == b"40000":
             # directory
             objtype = b"tree"
         elif mode == b"160000":
             # submodule
             objtype = b"commit"
-        elif mode in (b"100644", b"100755", b"120000"):
-            # symlnk, executable, regular files
+        elif mode == b"120000":
+            # symlink
+            objtype = b"blob"
+        elif 0o100000 <= objmode <= 0o107777:
+            # Like git ls-tree, use only the owner's execute bit for regular files.
+            objmode = 0o100755 if objmode & 0o100 else 0o100644
             objtype = b"blob"
         else:
             raise GitExitingException(f"Invalid object mode: {mode.decode()}") from ValueError(tree_hash)
-        objmode = int(mode, 8)
         yield format_ % {b"objmode": objmode, b"objtype": objtype, b"objhash": sha, b"objpath": filename}
 # endregion
 
